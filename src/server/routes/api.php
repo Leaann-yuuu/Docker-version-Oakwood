@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\GateController;
 use App\Http\Controllers\Api\GateLogController;
 use App\Http\Controllers\Api\GenderController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\RealtimeEventController;
 use App\Http\Controllers\Api\ResidentController;
 use App\Http\Controllers\Api\UpdateRequestController;
 use App\Http\Controllers\Api\UserController;
@@ -32,6 +33,7 @@ Route::get('/gate/authorized-plates', [GateController::class, 'authorizedPlates'
 Route::get('/gate/camera-stream-proxy', [GateController::class, 'cameraStreamProxy']);
 Route::get('/gate/captures/{filename}', [GateController::class, 'getCaptureImage']);
 Route::get('/resident-documents/{type}/{filename}', [ResidentController::class, 'getDocumentImage']);
+Route::get('/events/stream', [RealtimeEventController::class, 'stream']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::controller(AuthController::class)->prefix('/auth')->group(function () {

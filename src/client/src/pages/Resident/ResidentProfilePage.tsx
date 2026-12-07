@@ -5,18 +5,7 @@ import GenderService from "../../services/GenderService";
 import { useAuth } from "../../contexts/AuthContext";
 import { useModalAnimation } from "../../hooks/useModalAnimation";
 import { formatPlateInput } from "../../utils/plateOcr";
-
-const resolveProfilePictureUrl = (path?: string | null): string | null => {
-    if (!path) return null;
-    if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:") || path.startsWith("blob:")) {
-        return path;
-    }
-    const cleanPath = path.replace(/^\/+/, "").replace(/^public\//, "");
-    if (cleanPath.startsWith("storage/")) {
-        return `http://127.0.0.1:8080/${cleanPath}`;
-    }
-    return `http://127.0.0.1:8080/storage/${cleanPath}`;
-};
+import { resolveProfilePictureUrl } from "../../config/endpoints";
 
 type ProfileForm = {
     first_name: string;

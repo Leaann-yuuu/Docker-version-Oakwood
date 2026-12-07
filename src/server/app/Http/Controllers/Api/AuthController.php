@@ -212,8 +212,8 @@ class AuthController extends Controller
             return response()->json(['message' => 'Your account is pending approval by the administrator.'], 403);
         }
 
-        if (! in_array($user->role, ['security_guard', 'resident'])) {
-            return response()->json(['message' => 'This account cannot access the Client portal.'], 403);
+        if (! in_array($user->role, ['admin', 'security_guard', 'guard', 'resident'])) {
+            return response()->json(['message' => 'This account cannot access the portal.'], 403);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;

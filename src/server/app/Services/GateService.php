@@ -81,7 +81,6 @@ class GateService
         $direction = self::inferDirection($direction, $resident);
 
         $authorized = (bool) ($resident || $visitorRequest || $guestRequest);
-        $status = $authorized ? 'authorized' : 'unauthorized';
         $captureFile = self::storeCapture($image);
         $guestChanges = $guestRequest?->requested_changes ?? [];
 
@@ -92,6 +91,14 @@ class GateService
             ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $matchedDbPlate))
             : ($normalizedPlate ?: 'UNKNOWN');
         $loggedAt = now();
+
+        // Anti-passback: prevent re-entry if this plate already entered and has not exited yet
+        $alreadyInside = false;
+        if ($authorized && strtoupper($direction) === 'IN' && $logPlate !== 'UNKNOWN' && self::isPlateCurrentlyInside($logPlate)) {
+            $alreadyInside = true;
+            $authorized = false;
+        }
+        $status = $authorized ? 'authorized' : 'unauthorized';
 
         $ownerName = null;
         $carModel = null;
@@ -128,7 +135,9 @@ class GateService
         ]);
 
         ActivityLogService::record(
-            $authorized ? (strtoupper($direction) === 'IN' ? 'gate_entry_authorized' : 'gate_exit_authorized') : 'gate_access_unauthorized',
+            $authorized
+                ? (strtoupper($direction) === 'IN' ? 'gate_entry_authorized' : 'gate_exit_authorized')
+                : ($alreadyInside ? 'gate_entry_already_inside' : 'gate_access_unauthorized'),
             $ownerName ?? $logPlate,
             $userId,
             request(),
@@ -136,6 +145,7 @@ class GateService
                 'plate_number' => $logPlate,
                 'direction' => strtoupper($direction),
                 'status' => $status,
+                'already_inside' => $alreadyInside,
                 'car_model' => $carModel,
                 'car_color' => $carColor,
                 'logged_at' => $loggedAt->copy()->setTimezone(config('app.timezone', 'Asia/Manila'))->toIso8601String(),
@@ -200,6 +210,13 @@ class GateService
                     'gate_open'
                 );
             }
+        } elseif ($alreadyInside) {
+            $ownerSuffix = $ownerName ? " ({$ownerName})" : '';
+            self::notifyAdmins(
+                'Duplicate Entry Blocked',
+                "Plate {$displayIdentifier}{$ownerSuffix} is already inside the subdivision and has not exited yet.",
+                'unauthorized'
+            );
         } else {
             self::notifyAdmins(
                 'Unauthorized Attempt',
@@ -229,7 +246,12 @@ class GateService
 
         return [
             'authorized' => $authorized,
-            'registered' => $authorized,
+            'registered' => $authorized || $alreadyInside,
+            'already_inside' => $alreadyInside,
+            'denial_reason' => $alreadyInside ? 'already_inside' : ($authorized ? null : 'unregistered'),
+            'message' => $alreadyInside
+                ? "Plate {$displayIdentifier} is already inside the subdivision and must exit before entering again."
+                : ($authorized ? 'Access granted.' : 'Access denied.'),
             'plate_number' => $logPlate,
             'entry_timestamp' => $loggedAt->copy()->setTimezone(config('app.timezone', 'Asia/Manila'))->format('Y-m-d h:i:s A'),
             'gate_status' => $system->fresh()->gate_status,
@@ -245,6 +267,56 @@ class GateService
             'visitor_name' => $visitor?->full_name,
             'log' => self::formatLog($log),
         ];
+    }
+
+    /**
+     * Check whether a normalized plate's latest authorized gate event was an IN entry
+     * (meaning it is currently inside and has not exited yet).
+     */
+    public static function isPlateCurrentlyInside(string $normalizedPlate): bool
+    {
+        $norm = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $normalizedPlate));
+        if ($norm === '') {
+            return false;
+        }
+
+        $lastAuthorizedLog = GateLog::where('status', 'authorized')
+            ->whereRaw("UPPER(REPLACE(REPLACE(REPLACE(plate_number, ' ', ''), '-', ''), '.', '')) = ?", [$norm])
+            ->orderByDesc('logged_at')
+            ->orderByDesc('gate_log_id')
+            ->first();
+
+        return $lastAuthorizedLog !== null && strtoupper((string) $lastAuthorizedLog->direction) === 'IN';
+    }
+
+    /**
+     * Return a map of normalized plate => true for all plates whose latest authorized log is IN.
+     */
+    public static function getCurrentlyInsidePlates(): array
+    {
+        $latestDirectionByPlate = [];
+        $logs = GateLog::where('status', 'authorized')
+            ->select(['gate_log_id', 'plate_number', 'direction', 'logged_at'])
+            ->orderByDesc('logged_at')
+            ->orderByDesc('gate_log_id')
+            ->get();
+
+        foreach ($logs as $log) {
+            $norm = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $log->plate_number));
+            if ($norm === '' || isset($latestDirectionByPlate[$norm])) {
+                continue;
+            }
+            $latestDirectionByPlate[$norm] = strtoupper((string) $log->direction);
+        }
+
+        $inside = [];
+        foreach ($latestDirectionByPlate as $plate => $dir) {
+            if ($dir === 'IN') {
+                $inside[$plate] = true;
+            }
+        }
+
+        return $inside;
     }
 
     public static function checkPlateRegistration(string $plateNumber): array
@@ -410,6 +482,12 @@ class GateService
                 }
             }
         }
+
+        $insidePlates = self::getCurrentlyInsidePlates();
+        foreach ($plates as $norm => &$entry) {
+            $entry['is_inside'] = isset($insidePlates[$norm]);
+        }
+        unset($entry);
 
         return [
             'count' => count($plates),

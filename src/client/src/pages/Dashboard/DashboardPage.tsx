@@ -12,6 +12,7 @@ import { usePlateReader } from "../../hooks/usePlateReader";
 import AnprPlateOverlay from "../../components/Camera/AnprPlateOverlay";
 import CameraBigScreenModal from "../../components/Camera/CameraBigScreenModal";
 import { BarChart, Bar, BarXAxis, ChartTooltip, Grid } from "../../components/Charts/BarChart";
+import { API_BASE, resolveLprOrigin } from "../../config/endpoints";
 
 type QuickActionKey = "residents" | "gate-logs" | "update-requests" | "reports";
 type CameraLocation = "entrance" | "exit";
@@ -23,9 +24,6 @@ const sanitizeCameraUrl = (raw: string) => {
     if (!trimmed) return trimmed;
     return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 };
-
-/** API base URL — must match AxiosInstance config */
-const API_BASE = "http://127.0.0.1:8080/api";
 
 /**
  * Build a proxy URL that streams the ESP32-CAM feed through the Laravel backend.
@@ -43,21 +41,19 @@ const buildProxyStreamUrl = (location: CameraLocation, directUrl: string): strin
 };
 
 const resolveEntranceStreamUrl = (data: DashboardOverview) => {
-    const host = typeof window !== "undefined" && window.location.hostname ? window.location.hostname : "127.0.0.1";
     const rawUrl = data.entrance_camera_stream_url || data.camera_stream_url || "";
     if (rawUrl && /^https?:\/\//i.test(rawUrl) && !rawUrl.includes("camera_entrance.jpg") && !rawUrl.includes(":5000")) {
         return buildProxyStreamUrl("entrance", rawUrl);
     }
-    return `http://${host}:5000/stream`;
+    return `${resolveLprOrigin()}/stream`;
 };
 
 const resolveExitStreamUrl = (data: DashboardOverview) => {
-    const host = typeof window !== "undefined" && window.location.hostname ? window.location.hostname : "127.0.0.1";
     const rawUrl = data.exit_camera_stream_url || "";
     if (rawUrl && /^https?:\/\//i.test(rawUrl) && !rawUrl.includes("camera_exit.jpg") && !rawUrl.includes(":5000")) {
         return buildProxyStreamUrl("exit", rawUrl);
     }
-    return `http://${host}:5000/stream/exit`;
+    return `${resolveLprOrigin()}/stream/exit`;
 };
 
 

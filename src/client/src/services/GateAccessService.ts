@@ -59,6 +59,8 @@ const GateAccessService = {
     markNotificationRead: (id: number) => AxiosInstance.put(`/notification/${id}/read`),
     markAllNotificationsRead: () => AxiosInstance.put("/notification/read-all"),
     deleteNotification: (id: number) => AxiosInstance.delete(`/notification/${id}`),
+    approveRegistrationNotification: (id: number) => AxiosInstance.post(`/notification/${id}/approve`),
+    rejectRegistrationNotification: (id: number) => AxiosInstance.post(`/notification/${id}/reject`),
 
     loadUpdateRequests: (page: number, status?: string) => {
         const q = status ? `&status=${status}` : "";

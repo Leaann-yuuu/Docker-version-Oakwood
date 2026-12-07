@@ -19,22 +19,22 @@ warnings.filterwarnings("ignore")
 # Force OpenCV to use TCP for RTSP to prevent packet drop/corruption
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 
-# Try importing camera/LPR dependencies
+# Ensure local `lpr` package is importable regardless of current working directory
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+# Try importing camera/LPR dependencies (avoid eager PyTorch import when using RapidOCR ONNX)
+torch = None
 try:
     import cv2
-    import easyocr
     import numpy as np
-    try:
-        import torch
-        if not torch.cuda.is_available():
-            torch.set_num_threads(os.cpu_count() or 8)
-    except Exception:
-        torch = None
+    from lpr.ocr_engine import get_shared_ocr_engine
     LPR_AVAILABLE = True
-except ImportError:
-    torch = None
+except ImportError as _imp_err:
+    get_shared_ocr_engine = None
     LPR_AVAILABLE = False
-    print("Note: Camera/LPR libraries (cv2, easyocr, numpy) not fully installed.")
+    print(f"Note: Camera/LPR libraries (cv2, numpy, rapidocr-onnxruntime) not fully installed: {_imp_err}")
     print("      Please install dependencies to enable LPR camera features.")
 
 # Try importing serial (pyserial)
@@ -87,7 +87,7 @@ API_LOGIN_PATH = os.environ.get("API_LOGIN_PATH", "/auth/admin/login")
 
 # Camera Setup
 # Entrance CCTV RTSP stream (used for LPR at gate entry)
-ENTRANCE_CAMERA_SOURCE = os.environ.get("ESP32_CAM_ENTRANCE_STREAM_URL") or os.environ.get("ESP32_CAM_STREAM_URL") or "rtsp://Cameraentrance:Cameraentrance@192.168.254.200:554/stream1"
+ENTRANCE_CAMERA_SOURCE = os.environ.get("ESP32_CAM_ENTRANCE_STREAM_URL") or os.environ.get("ESP32_CAM_STREAM_URL") or "rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2"
 # Exit CCTV RTSP stream (used for LPR at gate exit)
 EXIT_CAMERA_SOURCE = os.environ.get("ESP32_CAM_EXIT_STREAM_URL") or "rtsp://Capstonecameraexit:Capstonecameraexit@192.168.254.122:554/stream1"
 # Active camera for LPR processing
@@ -1177,39 +1177,50 @@ def process_plate_verification(plate_number, frame=None, direction="IN", plate_b
             entry_ts = datetime.now().strftime("%Y-%m-%d %I:%M:%S %p")
             now_ts = time.time()
 
-            with detection_lock:
-                cache_entry = {
-                    "authorized": True,
-                    "resident": owner,
-                    "car": car_info,
-                    "car_model": local_info.get("car_model"),
-                    "car_color": local_info.get("car_color"),
-                    "logged_at": entry_ts,
-                    "timestamp": now_ts,
-                }
-                verification_cache.setdefault(direction, {})[plate_number] = cache_entry
-                det = active_detections.get(direction)
-                if det:
-                    det["plate"] = plate_number
-                    det["authorized"] = True
-                    det["resident"] = owner
-                    det["car"] = car_info
-                    det["logged_at"] = entry_ts
+            # Anti-passback: if vehicle is already inside and trying to enter again, DO NOT open gate!
+            if not is_exit and local_info.get("is_inside"):
+                print(f"========================================================")
+                print(f" [ANTI-PASSBACK BLOCKED] Plate: {plate_number} | Owner: {owner}")
+                print(f" Vehicle is already inside and must exit before re-entering.")
+                print(f"========================================================")
+            else:
+                with whitelist_lock:
+                    if plate_number in authorized_whitelist:
+                        authorized_whitelist[plate_number]["is_inside"] = (resolved_dir == "IN")
 
-            if frame is not None and LPR_AVAILABLE:
-                if not is_exit:
-                    save_vehicle_and_plate_capture(frame, plate_box, plate_number, direction=direction)
-                else:
-                    save_exit_registered_capture(frame, plate_box, plate_number)
+                with detection_lock:
+                    cache_entry = {
+                        "authorized": True,
+                        "resident": owner,
+                        "car": car_info,
+                        "car_model": local_info.get("car_model"),
+                        "car_color": local_info.get("car_color"),
+                        "logged_at": entry_ts,
+                        "timestamp": now_ts,
+                    }
+                    verification_cache.setdefault(direction, {})[plate_number] = cache_entry
+                    det = active_detections.get(direction)
+                    if det:
+                        det["plate"] = plate_number
+                        det["authorized"] = True
+                        det["resident"] = owner
+                        det["car"] = car_info
+                        det["logged_at"] = entry_ts
 
-            gate_cmd = 'X' if resolved_dir == 'OUT' else 'O'
-            action_label = "EXIT" if resolved_dir == "OUT" else "ENTRY"
-            print(f"========================================================")
-            print(f" [0ms WHITELIST MATCH - {action_label}] Plate: {plate_number} | Owner: {owner}")
-            print(f" [TIMESTAMP] {entry_ts} | Gate: {resolved_dir} -> OPENING IMMEDIATELY ('{gate_cmd}')")
-            print(f"========================================================")
-            trigger_gate_access_cycle(gate_cmd, hold_seconds=GATE_AUTO_CLOSE_DELAY)
-            gate_opened_from_whitelist = True
+                if frame is not None and LPR_AVAILABLE:
+                    if not is_exit:
+                        save_vehicle_and_plate_capture(frame, plate_box, plate_number, direction=direction)
+                    else:
+                        save_exit_registered_capture(frame, plate_box, plate_number)
+
+                gate_cmd = 'X' if resolved_dir == 'OUT' else 'O'
+                action_label = "EXIT" if resolved_dir == "OUT" else "ENTRY"
+                print(f"========================================================")
+                print(f" [0ms WHITELIST MATCH - {action_label}] Plate: {plate_number} | Owner: {owner}")
+                print(f" [TIMESTAMP] {entry_ts} | Gate: {resolved_dir} -> OPENING IMMEDIATELY ('{gate_cmd}')")
+                print(f"========================================================")
+                trigger_gate_access_cycle(gate_cmd, hold_seconds=GATE_AUTO_CLOSE_DELAY)
+                gate_opened_from_whitelist = True
 
     if frame is not None and LPR_AVAILABLE:
         # Entrance only: save car and plate captures if not already saved above
@@ -1275,6 +1286,12 @@ def process_plate_verification(plate_number, frame=None, direction="IN", plate_b
             det["car"] = car_info
             det["logged_at"] = entry_ts
 
+    if authorized:
+        resolved_direction = (result.get("direction") or direction or "IN").upper()
+        with whitelist_lock:
+            if canonical_plate in authorized_whitelist:
+                authorized_whitelist[canonical_plate]["is_inside"] = (resolved_direction == "IN")
+
     if authorized and not gate_opened_from_whitelist:
         resolved_direction = (result.get("direction") or direction or "IN").upper()
 
@@ -1290,7 +1307,13 @@ def process_plate_verification(plate_number, frame=None, direction="IN", plate_b
         print(f"========================================================")
         trigger_gate_access_cycle(gate_command, hold_seconds=GATE_AUTO_CLOSE_DELAY)
     elif not authorized:
-        print(f"ACCESS DENIED for plate: {plate_number} at {entry_ts}")
+        if result.get("already_inside"):
+            with whitelist_lock:
+                if canonical_plate in authorized_whitelist:
+                    authorized_whitelist[canonical_plate]["is_inside"] = True
+            print(f"ANTI-PASSBACK DENIED: Plate {canonical_plate} is already inside and has not exited yet ({entry_ts})")
+        else:
+            print(f"ACCESS DENIED for plate: {plate_number} at {entry_ts}")
 
 def draw_anpr_hud(frame, direction):
     """
@@ -1480,7 +1503,7 @@ def _evaluate_ocr_detections(results, ocr_scale, frame_w, frame_h, direction, y_
 
 def process_ocr_thread(frame, reader, direction):
     global last_scanned_plates, lpr_busy, last_plate_seen_time, last_ocr_time
-    use_cpu_lock = (torch is None) or (not torch.cuda.is_available())
+    use_cpu_lock = not getattr(reader, "uses_gpu", False)
     dir_lock = cpu_ocr_lock if use_cpu_lock else lpr_locks.get(direction, lpr_lock)
     try:
         h, w = frame.shape[:2]
@@ -1837,16 +1860,7 @@ class MJPEGStreamHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"status":"online","fps":15,"camera":"entrance_and_exit"}')
         elif p in ('/detections', '/status'):
-            now = time.time()
-            payload = {"gate_state": gate_state, "IN": None, "OUT": None}
-            with detection_lock:
-                for gate_dir in ("IN", "OUT"):
-                    stored = active_detections.get(gate_dir)
-                    if stored and stored.get("plate") and (now - stored.get("timestamp", 0.0)) < 5.0:
-                        payload[gate_dir] = dict(stored)
-            with whitelist_lock:
-                payload["whitelist_count"] = len(authorized_whitelist)
-                payload["whitelist_synced"] = whitelist_synced
+            payload = self._build_detections_payload()
             body = json.dumps(payload).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
@@ -1854,9 +1868,49 @@ class MJPEGStreamHandler(BaseHTTPRequestHandler):
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(body)
+        elif p == '/events':
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            self.send_header('Connection', 'keep-alive')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            last_sent = None
+            last_ping = time.time()
+            self.wfile.write(b'retry: 2000\n\n')
+            self.wfile.flush()
+            while running:
+                payload = self._build_detections_payload()
+                encoded = json.dumps(payload, sort_keys=True)
+                now = time.time()
+                if encoded != last_sent:
+                    msg = f"event: detections\ndata: {encoded}\n\n".encode('utf-8')
+                    self.wfile.write(msg)
+                    self.wfile.flush()
+                    last_sent = encoded
+                    last_ping = now
+                elif (now - last_ping) >= 15.0:
+                    self.wfile.write(b': ping\n\n')
+                    self.wfile.flush()
+                    last_ping = now
+                time.sleep(0.25)
         else:
             self.send_response(404)
             self.end_headers()
+
+    def _build_detections_payload(self):
+        now = time.time()
+        payload = {"gate_state": gate_state, "IN": None, "OUT": None}
+        with detection_lock:
+            for gate_dir in ("IN", "OUT"):
+                stored = active_detections.get(gate_dir)
+                if stored and stored.get("plate") and (now - stored.get("timestamp", 0.0)) < 5.0:
+                    payload[gate_dir] = dict(stored)
+        with whitelist_lock:
+            payload["whitelist_count"] = len(authorized_whitelist)
+            payload["whitelist_synced"] = whitelist_synced
+        return payload
 
     def log_message(self, format, *args):
         # Silence console log spam for frame transmissions
@@ -1940,13 +1994,13 @@ def lpr_main(camera_source, direction):
     while running:
         try:
             if reader is None:
-                print(f"\nInitializing EasyOCR Reader for {direction} gate...")
-                try:
-                    reader = easyocr.Reader(['en'], gpu=True)
-                except Exception:
-                    print(f"GPU unavailable for EasyOCR ({direction} gate). Falling back to CPU mode.")
-                    reader = easyocr.Reader(['en'], gpu=False)
-                print(f"EasyOCR for {direction} gate loaded successfully!")
+                print(f"\nInitializing shared OCR Engine for {direction} gate (OCR_ENGINE={os.environ.get('OCR_ENGINE', 'rapidocr')})...")
+                reader = get_shared_ocr_engine()
+                if not reader.available:
+                    print(f"[ERROR] No OCR backend available for {direction} gate. Install rapidocr-onnxruntime or easyocr.")
+                    time.sleep(5)
+                    continue
+                print(f"OCR Engine '{reader.engine_name}' ready for {direction} gate!")
 
             # Check if source is a web-based MJPEG stream
             use_custom_mjpeg = isinstance(camera_source, str) and (

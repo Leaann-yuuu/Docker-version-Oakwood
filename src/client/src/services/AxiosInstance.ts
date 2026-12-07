@@ -1,6 +1,7 @@
 import axios from "axios";
+import { API_BASE } from "../config/endpoints";
 
-const AxiosInstance = axios.create({ baseURL: "http://127.0.0.1:8080/api" });
+const AxiosInstance = axios.create({ baseURL: API_BASE });
 
 AxiosInstance.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");

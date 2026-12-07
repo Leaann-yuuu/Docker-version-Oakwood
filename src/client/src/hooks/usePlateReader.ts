@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { CheckPlateResponse, VerifyPlateResponse } from "../interfaces/GateInterface";
 import { formatPlateDisplay, normalizePlate } from "../utils/plateOcr";
+import { buildLprDetectionsUrl, buildLprEventsUrl } from "../config/endpoints";
 
-const POLL_INTERVAL_MS = 1500;
+const FALLBACK_POLL_INTERVAL_MS = 2000;
 
 export type PlateReaderStatus = "idle" | "scanning" | "detected" | "verifying" | "verified" | "error";
 
@@ -34,9 +35,8 @@ type LprDetectionsPayload = {
 };
 
 /**
- * Lightweight plate reader hook that reads real-time detections directly from
- * the Python LPR service (`http://localhost:5000/detections`) instead of running
- * heavy browser-side Tesseract OCR.
+ * Real-time plate reader hook subscribed to Python LPR Server-Sent Events (`/events`)
+ * with automatic fallback to `/detections` polling if SSE is unavailable.
  */
 export function usePlateReader({
     direction,
@@ -52,30 +52,8 @@ export function usePlateReader({
     const pollingRef = useRef(false);
     const lastNotifiedKeyRef = useRef<string>("");
 
-    const pollDetections = useCallback(async () => {
-        if (pollingRef.current) return;
-        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-
-        pollingRef.current = true;
-        try {
-            const host =
-                typeof window !== "undefined" && window.location.hostname
-                    ? window.location.hostname
-                    : "127.0.0.1";
-            const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 1200);
-
-            const res = await fetch(`http://${host}:5000/detections`, {
-                signal: controller.signal,
-                cache: "no-store",
-            });
-            window.clearTimeout(timeoutId);
-
-            if (!res.ok) {
-                return;
-            }
-
-            const payload = (await res.json()) as LprDetectionsPayload;
+    const applyPayload = useCallback(
+        (payload: LprDetectionsPayload) => {
             const det = direction === "OUT" ? payload.OUT : payload.IN;
 
             if (!det || !det.plate) {
@@ -106,7 +84,14 @@ export function usePlateReader({
 
             const synthResult: VerifyPlateResponse = {
                 authorized: isRegistered,
-                gate_status: payload.gate_state === "open" ? "open" : (payload.gate_state === "closed" ? "closed" : (isRegistered ? "open" : "closed")),
+                gate_status:
+                    payload.gate_state === "open"
+                        ? "open"
+                        : payload.gate_state === "closed"
+                            ? "closed"
+                            : isRegistered
+                                ? "open"
+                                : "closed",
                 direction,
                 gate_action: isRegistered ? "ACCESS_GRANTED" : "ACCESS_DENIED",
                 gate_command: isRegistered ? "OPEN_BARRIER" : "HOLD_BARRIER",
@@ -134,12 +119,35 @@ export function usePlateReader({
                 lastNotifiedKeyRef.current = notifyKey;
                 onVerified?.(synthResult);
             }
+        },
+        [direction, onVerified],
+    );
+
+    const pollDetections = useCallback(async () => {
+        if (pollingRef.current) return;
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+
+        pollingRef.current = true;
+        try {
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(() => controller.abort(), 1200);
+
+            const res = await fetch(buildLprDetectionsUrl(), {
+                signal: controller.signal,
+                cache: "no-store",
+            });
+            window.clearTimeout(timeoutId);
+
+            if (!res.ok) return;
+
+            const payload = (await res.json()) as LprDetectionsPayload;
+            applyPayload(payload);
         } catch {
-            // Silently ignore if Python LPR server on :5000 is not reachable; DashboardPage already receives activePlate from Laravel
+            // Silently ignore if Python LPR server is unreachable; DashboardPage also receives activePlate from Laravel
         } finally {
             pollingRef.current = false;
         }
-    }, [direction, onVerified]);
+    }, [applyPayload]);
 
     useEffect(() => {
         if (!streamOnline || !streamUrl) {
@@ -150,20 +158,54 @@ export function usePlateReader({
             return;
         }
 
-        void pollDetections();
-
-        const intervalId = window.setInterval(() => {
+        if (typeof EventSource === "undefined") {
             void pollDetections();
-        }, POLL_INTERVAL_MS);
+            const intervalId = window.setInterval(() => void pollDetections(), FALLBACK_POLL_INTERVAL_MS);
+            return () => window.clearInterval(intervalId);
+        }
 
-        return () => window.clearInterval(intervalId);
-    }, [pollDetections, streamOnline, streamUrl]);
+        let fallbackInterval: number | null = null;
+        let errorCount = 0;
+        const es = new EventSource(buildLprEventsUrl());
+
+        const handleDetections = (event: MessageEvent) => {
+            errorCount = 0;
+            if (fallbackInterval !== null) {
+                window.clearInterval(fallbackInterval);
+                fallbackInterval = null;
+            }
+            try {
+                const payload = JSON.parse(event.data) as LprDetectionsPayload;
+                applyPayload(payload);
+            } catch {
+                // Ignore malformed payload
+            }
+        };
+
+        es.addEventListener("detections", handleDetections as EventListener);
+
+        es.onerror = () => {
+            errorCount += 1;
+            if (errorCount >= 2 && fallbackInterval === null) {
+                void pollDetections();
+                fallbackInterval = window.setInterval(() => void pollDetections(), FALLBACK_POLL_INTERVAL_MS);
+            }
+        };
+
+        return () => {
+            es.removeEventListener("detections", handleDetections as EventListener);
+            es.close();
+            if (fallbackInterval !== null) {
+                window.clearInterval(fallbackInterval);
+            }
+        };
+    }, [applyPayload, pollDetections, streamOnline, streamUrl]);
 
     return {
         status,
         detectedPlate,
         lastResult,
         checkResult,
+        triggerScan: pollDetections,
     };
 }
-

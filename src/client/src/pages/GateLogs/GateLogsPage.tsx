@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import GateAccessService from "../../services/GateAccessService";
 import type { GateLog } from "../../interfaces/GateInterface";
 import Pagination from "../../components/UI/Pagination";
+import { resolveCaptureUrl } from "../../config/endpoints";
+
+export { resolveCaptureUrl };
 
 const GateLogsSkeleton = () => (
     <div className="animate-pulse space-y-4">
@@ -36,20 +39,6 @@ const GateLogsSkeleton = () => (
         </div>
     </div>
 );
-
-export const resolveCaptureUrl = (url?: string | null): string => {
-    if (!url) return "";
-    const cleanUrl = url.trim();
-    if (cleanUrl.includes("/api/gate/captures/")) {
-        if (cleanUrl.startsWith("http://localhost/") && !cleanUrl.startsWith("http://localhost:")) {
-            return cleanUrl.replace("http://localhost/", "http://127.0.0.1:8080/");
-        }
-        return cleanUrl;
-    }
-    const filename = cleanUrl.split("/").pop();
-    if (!filename) return "";
-    return `http://127.0.0.1:8080/api/gate/captures/${filename}`;
-};
 
 const GateLogsPage = () => {
     const [logs, setLogs] = useState<GateLog[]>([]);

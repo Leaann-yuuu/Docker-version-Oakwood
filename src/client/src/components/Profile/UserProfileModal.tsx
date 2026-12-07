@@ -5,18 +5,7 @@ import GateAccessService from "../../services/GateAccessService";
 import GenderService from "../../services/GenderService";
 import { useModalAnimation } from "../../hooks/useModalAnimation";
 import loginBackdrop from "../../assets/img/subdivision-gate-background.png";
-
-const resolveProfilePictureUrl = (path?: string | null): string | null => {
-  if (!path) return null;
-  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:") || path.startsWith("blob:")) {
-    return path;
-  }
-  const cleanPath = path.replace(/^\/+/, "").replace(/^public\//, "");
-  if (cleanPath.startsWith("storage/")) {
-    return `http://127.0.0.1:8080/${cleanPath}`;
-  }
-  return `http://127.0.0.1:8080/storage/${cleanPath}`;
-};
+import { resolveProfilePictureUrl } from "../../config/endpoints";
 
 export interface UserProfileModalProps {
   isOpen: boolean;

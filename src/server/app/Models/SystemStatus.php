@@ -23,7 +23,7 @@ class SystemStatus extends Model
 
     public static function current(): self
     {
-        $defaultEntrance = env('ESP32_CAM_ENTRANCE_STREAM_URL') ?: env('ESP32_CAM_STREAM_URL') ?: 'rtsp://Cameraentrance:Cameraentrance@192.168.254.200:554/stream1';
+        $defaultEntrance = env('ESP32_CAM_ENTRANCE_STREAM_URL') ?: env('ESP32_CAM_STREAM_URL') ?: 'rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2';
         $defaultExit = env('ESP32_CAM_EXIT_STREAM_URL') ?: 'rtsp://Capstonecameraexit:Capstonecameraexit@192.168.254.122:554/stream1';
 
         $status = static::query()->firstOrCreate([], [

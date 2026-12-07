@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 
@@ -17,11 +17,13 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
+  static const Color _oakGreen = Color(0xFF2E7D32);
+  static const Color _oakBrown = Color(0xFF6D3B1A);
+
   late AnimationController _logoController;
   late AnimationController _pulseController;
   late Animation<double> _fadeAnim;
   late Animation<double> _scaleAnim;
-  late Animation<double> _pulseAnim;
 
   bool _hasNavigated = false;
 
@@ -31,29 +33,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _logoController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 900),
     );
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
 
-    _fadeAnim =
-        CurvedAnimation(parent: _logoController, curve: Curves.easeOut);
-    _scaleAnim = Tween<double>(begin: 0.6, end: 1.0).animate(
+    _fadeAnim = CurvedAnimation(parent: _logoController, curve: Curves.easeOut);
+    _scaleAnim = Tween<double>(begin: 0.88, end: 1.0).animate(
       CurvedAnimation(
         parent: _logoController,
-        curve: Curves.elasticOut,
+        curve: Curves.easeOutBack,
       ),
-    );
-    _pulseAnim = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
     _logoController.forward();
 
     // Check auth status after minimum splash display
-    Future.delayed(const Duration(milliseconds: 1200), () {
+    Future.delayed(const Duration(milliseconds: 1400), () {
       if (!mounted || _hasNavigated) return;
       final authState = ref.read(authProvider);
       if (!authState.isLoading) {
@@ -93,147 +91,173 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       }
     });
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Gradient background
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF050A1E), Color(0xFF0D1B4B), Color(0xFF1A2980)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-
-          // Decorative animated rings
-          Center(
-            child: AnimatedBuilder(
-              animation: _pulseController,
-              builder: (_, _) {
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Outer ring
-                    Opacity(
-                      opacity:
-                          0.07 + 0.05 * math.sin(_pulseController.value * math.pi),
-                      child: Container(
-                        width: 260.r,
-                        height: 260.r,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Middle ring
-                    Opacity(
-                      opacity:
-                          0.12 + 0.06 * math.cos(_pulseController.value * math.pi),
-                      child: Container(
-                        width: 180.r,
-                        height: 180.r,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: const Color(0xFFF3F8F2),
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: Stack(
+          children: [
+            // Clean light-mode Oakwood gradient background
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFAFDF9),
+                    Color(0xFFF1F7F0),
                   ],
-                );
-              },
-            ),
-          ),
-
-          // Main logo content
-          Center(
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: ScaleTransition(
-                scale: _scaleAnim,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Icon container
-                    AnimatedBuilder(
-                      animation: _pulseAnim,
-                      builder: (_, child) => Transform.scale(
-                        scale: _pulseAnim.value,
-                        child: child,
-                      ),
-                      child: Container(
-                        width: 88.r,
-                        height: 88.r,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF1E90FF), Color(0xFF7C3AED)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(24.r),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withAlpha(100),
-                              blurRadius: 30,
-                              spreadRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.security_rounded,
-                          color: Colors.white,
-                          size: 44.r,
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: 24.h),
-
-                    Text(
-                      'NODSL',
-                      style: TextStyle(
-                        fontSize: 28.sp,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 4,
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      'Nextgen Operations for\nDetection Security Logic',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: Colors.white54,
-                        height: 1.6,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-
-                    SizedBox(height: 60.h),
-
-                    // Loading dots
-                    _PulsingDots(),
-                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
               ),
             ),
-          ),
-        ],
+
+            // Soft decorative pulsing rings in Oakwood green
+            Center(
+              child: AnimatedBuilder(
+                animation: _pulseController,
+                builder: (_, _) {
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Opacity(
+                        opacity:
+                            0.06 + 0.04 * math.sin(_pulseController.value * math.pi),
+                        child: Container(
+                          width: 300.r,
+                          height: 300.r,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _oakGreen,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Opacity(
+                        opacity:
+                            0.09 + 0.05 * math.cos(_pulseController.value * math.pi),
+                        child: Container(
+                          width: 220.r,
+                          height: 220.r,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _oakGreen.withAlpha(10),
+                            border: Border.all(
+                              color: _oakGreen.withAlpha(90),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+
+            // Centered Oakwood Residents logo & branding
+            SafeArea(
+              child: Column(
+                children: [
+                  const Spacer(),
+                  Center(
+                    child: FadeTransition(
+                      opacity: _fadeAnim,
+                      child: ScaleTransition(
+                        scale: _scaleAnim,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 32.w),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Oakwood Tree + Wordmark Logo
+                              Image.asset(
+                                'assets/logo/oakwood-residents-logo.png',
+                                width: 270.w,
+                                fit: BoxFit.contain,
+                              ),
+
+                              SizedBox(height: 18.h),
+
+                              // Residents Portal Pill Badge
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 18.w,
+                                  vertical: 7.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE8F5E9),
+                                  borderRadius: BorderRadius.circular(999.r),
+                                  border: Border.all(
+                                    color: _oakGreen.withAlpha(65),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  'OAKWOOD RESIDENTS',
+                                  style: TextStyle(
+                                    fontSize: 12.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: _oakBrown,
+                                    letterSpacing: 2.2,
+                                  ),
+                                ),
+                              ),
+
+                              SizedBox(height: 12.h),
+
+                              Text(
+                                'Smart Gate Access & Community Portal',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF526656),
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+
+                  // Subtle green loading dots & footer
+                  _PulsingDots(color: _oakGreen),
+                  SizedBox(height: 14.h),
+                  Text(
+                    'Oakwood Subdivision',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF839587),
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  SizedBox(height: 28.h),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _PulsingDots extends StatefulWidget {
+  final Color color;
+
+  const _PulsingDots({required this.color});
+
   @override
   State<_PulsingDots> createState() => _PulsingDotsState();
 }
@@ -258,18 +282,21 @@ class _PulsingDotsState extends State<_PulsingDots>
     );
     _anims = _controllers
         .map(
-          (c) => Tween<double>(begin: 0.3, end: 1.0).animate(
+          (c) => Tween<double>(begin: 0.25, end: 1.0).animate(
             CurvedAnimation(parent: c, curve: Curves.easeInOut),
           ),
         )
         .toList();
 
-    // Stagger starts
-    Future.delayed(const Duration(milliseconds: 0), () => _controllers[0].forward());
-    Future.delayed(
-        const Duration(milliseconds: 200), () => _controllers[1].forward());
-    Future.delayed(
-        const Duration(milliseconds: 400), () => _controllers[2].forward());
+    Future.delayed(const Duration(milliseconds: 0), () {
+      if (mounted) _controllers[0].forward();
+    });
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted) _controllers[1].forward();
+    });
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (mounted) _controllers[2].forward();
+    });
   }
 
   @override
@@ -293,7 +320,7 @@ class _PulsingDotsState extends State<_PulsingDots>
             height: 8.r,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withAlpha((255 * _anims[i].value).toInt()),
+              color: widget.color.withAlpha((255 * _anims[i].value).toInt()),
             ),
           ),
         );

@@ -1,7 +1,7 @@
  export interface UserDetails {
   user: {
     user_id: number;
-    role?: 'admin' | 'resident';
+    role?: 'admin' | 'security_guard' | 'guard' | 'resident';
     first_name: string;
     middle_name?: string;
     last_name: string;

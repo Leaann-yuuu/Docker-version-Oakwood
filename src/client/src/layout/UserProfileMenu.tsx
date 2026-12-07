@@ -1,5 +1,6 @@
 import { useAuth } from "../contexts/AuthContext";
 import SidebarHoverLabel from "../components/Sidebar/SidebarHoverLabel";
+import { resolveProfilePictureUrl } from "../config/endpoints";
 
 const getInitials = (firstName?: string, lastName?: string) => {
     const first = firstName?.charAt(0) ?? "";
@@ -18,18 +19,6 @@ const formatFullName = (
     if (middleName) name += ` ${middleName.charAt(0)}.`;
     if (suffixName) name += ` ${suffixName}`;
     return name.replace(/^,\s*/, "").replace(/,\s*$/, "");
-};
-
-const resolveProfilePictureUrl = (path?: string | null): string | null => {
-    if (!path) return null;
-    if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:") || path.startsWith("blob:")) {
-        return path;
-    }
-    const cleanPath = path.replace(/^\/+/, "").replace(/^public\//, "");
-    if (cleanPath.startsWith("storage/")) {
-        return `http://127.0.0.1:8080/${cleanPath}`;
-    }
-    return `http://127.0.0.1:8080/storage/${cleanPath}`;
 };
 
 type UserProfileMenuProps = {

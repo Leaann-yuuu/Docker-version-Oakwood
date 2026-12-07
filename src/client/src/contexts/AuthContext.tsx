@@ -13,6 +13,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   isAdmin: boolean;
+  isGuard: boolean;
   isResident: boolean;
 }
 
@@ -25,9 +26,6 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const login = async (username: string, password: string) => {
     const res = await AuthService.login({ username, password });
     if (res.status === 200) {
-      if (res.data.user?.role === 'admin') {
-        throw new Error("Admins cannot access the client portal.");
-      }
       const session: UserDetails = {
         user: res.data.user,
         token: res.data.token,
@@ -73,7 +71,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     if (!token) return;
 
     const res = await AuthService.me();
-    if (res.status === 200 && res.data?.user?.role !== "admin") {
+    if (res.status === 200) {
       setUser((prev) => ({
         user: res.data.user,
         token: prev?.token ?? token,
@@ -107,12 +105,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
         const res = await AuthService.me();
 
         if (res.status === 200) {
-          if (res.data?.user?.role === 'admin') {
-            localStorage.removeItem("token");
-            setUser(null);
-          } else {
-            setUser(res.data);
-          }
+          setUser(res.data);
         } else {
           localStorage.removeItem("token");
           setUser(null);
@@ -135,7 +128,10 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     queueMicrotask(() => void checkAuth());
   }, []);
 
-  const role = user?.user?.role === 'resident' ? 'resident' : 'admin';
+  const userRole = user?.user?.role;
+  const isAdmin = userRole === 'admin';
+  const isGuard = userRole === 'guard' || userRole === 'security_guard';
+  const isResident = userRole === 'resident';
 
   return (
     <AuthContext.Provider value={{
@@ -147,8 +143,9 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       residentRegister,
       logout,
       refreshUser,
-      isAdmin: role === 'admin',
-      isResident: role === 'resident',
+      isAdmin,
+      isGuard,
+      isResident,
     }}>
       {children}
     </AuthContext.Provider>

@@ -2,6 +2,55 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import GateAccessService from "../../services/GateAccessService";
 import type { NotificationItem, UpdateRequestItem } from "../../interfaces/GateInterface";
+import { resolveDocumentUrl } from "../../config/endpoints";
+
+interface RegistrationApprovalPayload {
+  full_name?: string;
+  name?: string;
+  username?: string;
+  email?: string;
+  role?: string;
+  contact_number?: string;
+  birth_date?: string;
+  vehicle_type?: string;
+  plate_number?: string;
+  or_cr_image?: string | null;
+  valid_id_image?: string | null;
+}
+
+const parseRegistrationPayload = (notification?: NotificationItem | null): RegistrationApprovalPayload | null => {
+  if (!notification) return null;
+  const raw = (notification.message ?? "").trim();
+  const isRegType = notification.type === "registration_approval";
+  if (!isRegType && !raw.startsWith("{")) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      if (isRegType || "target_user_id" in parsed || "or_cr_image" in parsed || "valid_id_image" in parsed) {
+        return parsed as RegistrationApprovalPayload;
+      }
+    }
+  } catch {
+    // Not valid JSON
+  }
+  return null;
+};
+
+const formatRoleBadge = (role?: string) => {
+  if (!role) return "Applicant";
+  if (role === "security_guard" || role === "guard") return "Security Guard";
+  if (role === "admin") return "Administrator";
+  return "Resident";
+};
+
+const formatRegistrationSummary = (payload: RegistrationApprovalPayload): string => {
+  const applicant = payload.full_name || payload.name || payload.username || "New applicant";
+  const roleLabel = formatRoleBadge(payload.role);
+  const parts = [`${roleLabel} registration from ${applicant}`];
+  if (payload.email) parts.push(`(${payload.email})`);
+  if (payload.plate_number) parts.push(`• Plate: ${payload.plate_number}`);
+  return parts.join(" ");
+};
 
 const ClientNotificationsSkeleton = () => (
   <div className="animate-pulse space-y-4">
@@ -72,6 +121,8 @@ const NotificationsPage = () => {
     const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
     const [selectedRequest, setSelectedRequest] = useState<UpdateRequestItem | null>(null);
     const [loadingDetails, setLoadingDetails] = useState(false);
+    const [processingRegId, setProcessingRegId] = useState<number | null>(null);
+    const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
     const load = () => {
         setLoading(true);
@@ -146,6 +197,34 @@ const NotificationsPage = () => {
         } finally {
             load();
             setSelectedNotification(null);
+        }
+    };
+
+    const handleRegistrationAction = async (notificationId: number, action: "approve" | "reject") => {
+        if (action === "reject" && !confirm("Reject this registration request and remove the pending account?")) {
+            return;
+        }
+        setProcessingRegId(notificationId);
+        setActionFeedback(null);
+        try {
+            const res =
+                action === "approve"
+                    ? await GateAccessService.approveRegistrationNotification(notificationId)
+                    : await GateAccessService.rejectRegistrationNotification(notificationId);
+            setActionFeedback({
+                type: "success",
+                text: res.data?.message || (action === "approve" ? "Account approved." : "Registration rejected."),
+            });
+            window.dispatchEvent(new Event("notifications_updated"));
+            setSelectedNotification(null);
+            load();
+        } catch (err: any) {
+            setActionFeedback({
+                type: "error",
+                text: err?.response?.data?.message || "Failed to process registration action.",
+            });
+        } finally {
+            setProcessingRegId(null);
         }
     };
 
@@ -282,13 +361,33 @@ const NotificationsPage = () => {
                 </div>
             </div>
 
+            {actionFeedback && (
+                <div
+                    className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium ${
+                        actionFeedback.type === "success"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                    }`}
+                >
+                    <span>{actionFeedback.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setActionFeedback(null)}
+                        className="ml-4 text-xs opacity-70 hover:opacity-100"
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
+
             {loading ? <ClientNotificationsSkeleton /> : (
                 <div className="space-y-4">
                     {displayedItems.length > 0 ? displayedItems.map((notification) => {
-                        const requestIdMatch = notification.message.match(/\[REQUEST_ID:(\d+)\]/);
+                        const regPayload = parseRegistrationPayload(notification);
+                        const requestIdMatch = !regPayload ? notification.message.match(/\[REQUEST_ID:(\d+)\]/) : null;
                         let requestId = requestIdMatch ? parseInt(requestIdMatch[1], 10) : null;
 
-                        if (!requestId && (notification.title.includes("Guest Access") || notification.title.includes("Request"))) {
+                        if (!regPayload && !requestId && (notification.title.includes("Guest Access") || notification.title.includes("Request"))) {
                             const matchedReq = allRequests.find((r) =>
                                 (notification.message.toLowerCase().includes(r.requested_changes?.guest_name?.toLowerCase() ?? "___xyz___")) ||
                                 (notification.user_id && r.user_id === notification.user_id)
@@ -302,7 +401,9 @@ const NotificationsPage = () => {
                         const reqStatus = matchedReq ? matchedReq.status.toLowerCase() : (notification.message.toLowerCase().includes("approved") ? "approved" : (notification.message.toLowerCase().includes("rejected") ? "rejected" : "pending"));
                         const isPending = reqStatus === "pending";
 
-                        const cleanMessage = notification.message.replace(/\s*\[REQUEST_ID:\d+\]/, '');
+                        const cleanMessage = regPayload
+                            ? formatRegistrationSummary(regPayload)
+                            : notification.message.replace(/\s*\[REQUEST_ID:\d+\]/, '');
 
                         return (
                             <div
@@ -345,7 +446,26 @@ const NotificationsPage = () => {
                                                     Details
                                                 </button>
 
-                                                {requestId && isPending ? (
+                                                {regPayload ? (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            disabled={processingRegId === notification.notification_id}
+                                                            onClick={() => handleRegistrationAction(notification.notification_id, "approve")}
+                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
+                                                        >
+                                                            {processingRegId === notification.notification_id ? "Processing..." : "✓ Approve"}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={processingRegId === notification.notification_id}
+                                                            onClick={() => handleRegistrationAction(notification.notification_id, "reject")}
+                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 active:scale-95 disabled:opacity-50"
+                                                        >
+                                                            ✕ Reject
+                                                        </button>
+                                                    </>
+                                                ) : requestId && isPending ? (
                                                     <>
                                                         <button
                                                             type="button"
@@ -615,22 +735,137 @@ const NotificationsPage = () => {
                                             </div>
                                         </div>
                                     </>
-                                ) : (
-                                    /* General Notification Details (Non-Guest Pass) */
-                                    <div className="space-y-4">
-                                        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-800/50">
-                                            <span className="block text-xs font-semibold text-zinc-400">MESSAGE CONTENT</span>
-                                            <p className="mt-1 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
-                                                {selectedNotification.message.replace(/\s*\[REQUEST_ID:\d+\]/, '')}
-                                            </p>
-                                        </div>
+                                ) : (() => {
+                                    const regData = parseRegistrationPayload(selectedNotification);
+                                    if (regData) {
+                                        const orCrUrl = resolveDocumentUrl(regData.or_cr_image);
+                                        const validIdUrl = resolveDocumentUrl(regData.valid_id_image);
+                                        return (
+                                            <div className="space-y-4">
+                                                {/* Applicant Details */}
+                                                <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                                                    <div className="mb-3 flex items-center justify-between">
+                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                                                            Applicant Information
+                                                        </h4>
+                                                        <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                                            {formatRoleBadge(regData.role)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">FULL NAME</span>
+                                                            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                                                                {regData.full_name || regData.name || regData.username || "N/A"}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">USERNAME</span>
+                                                            <span className="font-mono text-sm text-zinc-800 dark:text-zinc-200">
+                                                                {regData.username || "Auto-generated"}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">EMAIL ADDRESS</span>
+                                                            <span className="text-sm text-zinc-800 dark:text-zinc-200 break-all">
+                                                                {regData.email || "Not provided"}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">CONTACT NUMBER</span>
+                                                            <span className="text-sm text-zinc-800 dark:text-zinc-200">
+                                                                {regData.contact_number || "Not provided"}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">BIRTH DATE</span>
+                                                            <span className="text-sm text-zinc-800 dark:text-zinc-200">
+                                                                {regData.birth_date ? formatDateOnly(regData.birth_date) : "Not provided"}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="block text-[11px] font-semibold text-zinc-400">SUBMITTED</span>
+                                                            <span className="text-sm text-zinc-800 dark:text-zinc-200">
+                                                                {formatDateTime(selectedNotification.created_at)}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
 
-                                        <div className="flex items-center justify-between text-xs text-zinc-400">
-                                            <span>Received: {formatDateTime(selectedNotification.created_at)}</span>
-                                            <span>Notification ID: #{selectedNotification.notification_id}</span>
+                                                {/* Vehicle Information */}
+                                                {(regData.plate_number || regData.vehicle_type) && (
+                                                    <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                                                        <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                                            Vehicle Information
+                                                        </h4>
+                                                        <div className="grid gap-3 sm:grid-cols-2">
+                                                            <div>
+                                                                <span className="block text-[11px] font-semibold text-zinc-400">PLATE NUMBER</span>
+                                                                <span className="inline-block mt-0.5 rounded-md border border-purple-300 bg-purple-50 px-2.5 py-1 font-mono text-sm font-bold text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                                                                    {regData.plate_number || "N/A"}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="block text-[11px] font-semibold text-zinc-400">VEHICLE TYPE / MODEL</span>
+                                                                <span className="text-sm text-zinc-800 dark:text-zinc-200">
+                                                                    {regData.vehicle_type || "Not specified"}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Verification Documents */}
+                                                {(orCrUrl || validIdUrl) && (
+                                                    <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                                                        <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                                            Verification Documents
+                                                        </h4>
+                                                        <div className="grid gap-4 sm:grid-cols-2">
+                                                            {orCrUrl && (
+                                                                <div>
+                                                                    <span className="mb-1.5 block text-[11px] font-semibold text-zinc-400">OR / CR DOCUMENT</span>
+                                                                    <a href={orCrUrl} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700">
+                                                                        <img src={orCrUrl} alt="OR/CR Document" className="h-40 w-full object-cover transition hover:scale-105" />
+                                                                    </a>
+                                                                </div>
+                                                            )}
+                                                            {validIdUrl && (
+                                                                <div>
+                                                                    <span className="mb-1.5 block text-[11px] font-semibold text-zinc-400">VALID ID / LICENSE</span>
+                                                                    <a href={validIdUrl} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700">
+                                                                        <img src={validIdUrl} alt="Valid ID / Driver's License" className="h-40 w-full object-cover transition hover:scale-105" />
+                                                                    </a>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                                    Approving this registration will activate the account and automatically email the login credentials to the applicant.
+                                                </p>
+                                            </div>
+                                        );
+                                    }
+
+                                    return (
+                                        /* General Notification Details (Non-Guest Pass) */
+                                        <div className="space-y-4">
+                                            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-800/50">
+                                                <span className="block text-xs font-semibold text-zinc-400">MESSAGE CONTENT</span>
+                                                <p className="mt-1 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap leading-relaxed break-words">
+                                                    {selectedNotification.message.replace(/\s*\[REQUEST_ID:\d+\]/, '')}
+                                                </p>
+                                            </div>
+
+                                            <div className="flex items-center justify-between text-xs text-zinc-400">
+                                                <span>Received: {formatDateTime(selectedNotification.created_at)}</span>
+                                                <span>Notification ID: #{selectedNotification.notification_id}</span>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    );
+                                })()}
                             </div>
 
                             {/* Modal Footer Actions */}
@@ -642,6 +877,27 @@ const NotificationsPage = () => {
                                 </div>
 
                                 <div className="flex items-center gap-2">
+                                    {parseRegistrationPayload(selectedNotification) && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                disabled={processingRegId === selectedNotification.notification_id}
+                                                onClick={() => handleRegistrationAction(selectedNotification.notification_id, "approve")}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
+                                            >
+                                                {processingRegId === selectedNotification.notification_id ? "Approving..." : "✓ Approve Account"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={processingRegId === selectedNotification.notification_id}
+                                                onClick={() => handleRegistrationAction(selectedNotification.notification_id, "reject")}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 active:scale-95 disabled:opacity-50"
+                                            >
+                                                ✕ Reject
+                                            </button>
+                                        </>
+                                    )}
+
                                     {selectedRequest && selectedRequest.status === "pending" && (
                                         <>
                                             <button

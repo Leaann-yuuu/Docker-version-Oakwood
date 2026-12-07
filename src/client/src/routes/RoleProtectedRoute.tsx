@@ -9,7 +9,7 @@ interface RoleProtectedRouteProps {
 }
 
 const RoleProtectedRoute: FC<RoleProtectedRouteProps> = ({ children, role }) => {
-    const { user, loading, isAdmin, isResident } = useAuth();
+    const { user, loading, isAdmin, isGuard, isResident } = useAuth();
 
     if (loading) {
         return (
@@ -20,7 +20,7 @@ const RoleProtectedRoute: FC<RoleProtectedRouteProps> = ({ children, role }) => 
     }
 
     if (!user) return <Navigate to="/" replace />;
-    if (role === "admin" && !isAdmin) return <Navigate to="/resident/home" replace />;
+    if (role === "admin" && !(isAdmin || isGuard)) return <Navigate to="/resident/home" replace />;
     if (role === "resident" && !isResident) return <Navigate to="/dashboard" replace />;
 
     return <>{children}</>;

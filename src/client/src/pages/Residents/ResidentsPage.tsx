@@ -3,22 +3,7 @@ import { createPortal } from "react-dom";
 import GateAccessService from "../../services/GateAccessService";
 import type { ResidentRow } from "../../interfaces/GateInterface";
 import Spinner from "../../components/Spinner/Spinner";
-
-const BACKEND_ORIGIN = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8080/api").replace(/\/api\/?$/, "");
-
-const resolveDocumentUrl = (path?: string | null): string | null => {
-    if (!path) return null;
-    if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    if (path.startsWith("/api/")) return `${BACKEND_ORIGIN}${path}`;
-    const clean = path.replace(/^\/+/, "");
-    if (clean.startsWith("img/vehicles/or_cr/")) {
-        return `${BACKEND_ORIGIN}/api/resident-documents/or_cr/${clean.split("/").pop()}`;
-    }
-    if (clean.startsWith("img/vehicles/license/")) {
-        return `${BACKEND_ORIGIN}/api/resident-documents/license/${clean.split("/").pop()}`;
-    }
-    return `${BACKEND_ORIGIN}/storage/${clean}`;
-};
+import { resolveDocumentUrl } from "../../config/endpoints";
 
 const ResidentsSkeleton = () => (
     <div className="animate-pulse space-y-4">

@@ -1,0 +1,89 @@
+====================================================================
+  OAKWOOD SUBDIVISION GATE SYSTEM - HOW TO RUN INSTRUCTIONS
+====================================================================
+
+--------------------------------------------------------------------
+1. EASIEST WAY: 1-CLICK GUARDHOUSE LAUNCHER
+--------------------------------------------------------------------
+  Start everything: Double-click  START_GUARDHOUSE.bat
+  Stop everything:  Double-click  STOP_GUARDHOUSE.bat
+
+  This starts Docker (Nginx + Laravel + MySQL + phpMyAdmin), launches
+  the Python Tapo camera & LPR controller, and opens the Guard Station
+  portal at http://localhost/login in App Mode.
+
+
+--------------------------------------------------------------------
+2. MANUAL RUN: DOCKER + NGINX MODE (RECOMMENDED FOR DAILY USE)
+--------------------------------------------------------------------
+  Step 1 - Start Docker services (Nginx, Laravel API, MySQL, phpMyAdmin):
+    cd d:\Docker\Docker-version-Oakwood
+    docker compose up -d
+
+  Step 2 - Start Tapo Camera Streamer & LPR Service (Port 5000):
+    cd d:\Docker\Docker-version-Oakwood\src
+    python python/lpr_gate_controller.py
+
+  Step 3 - Open in browser:
+    Portal (Unified Login):  http://localhost/login
+    phpMyAdmin:              http://localhost:8081
+    Entrance Camera Stream:  http://localhost/stream
+
+  After editing React frontend code (src/client), rebuild once so
+  Nginx serves your latest changes:
+    cd d:\Docker\Docker-version-Oakwood\src\client
+    npm run build
+
+  To stop Docker services:
+    cd d:\Docker\Docker-version-Oakwood
+    docker compose stop
+
+
+--------------------------------------------------------------------
+3. MANUAL RUN: DEV MODE WITH HOT-RELOAD (FOR CODING / EDITING)
+--------------------------------------------------------------------
+  Use this when actively developing so frontend changes appear
+  instantly without running "npm run build".
+
+  Step 1 - Make sure MySQL container is running:
+    cd d:\Docker\Docker-version-Oakwood
+    docker compose up -d db
+
+  Step 2 - Terminal 1: Start Laravel Backend API (Port 8080):
+    cd d:\Docker\Docker-version-Oakwood\src\server
+    php artisan serve --port=8080
+
+  Step 3 - Terminal 2: Start React Frontend Dev Server (Port 5173):
+    cd d:\Docker\Docker-version-Oakwood\src\client
+    npm run dev
+
+  Step 4 - Terminal 3: Start Tapo Camera & LPR Service (Port 5000):
+    cd d:\Docker\Docker-version-Oakwood\src
+    python python/lpr_gate_controller.py
+
+  Step 5 - Open in browser:
+    Portal (Unified Login):  http://localhost:5173/login
+
+
+--------------------------------------------------------------------
+4. QUICK REFERENCE
+--------------------------------------------------------------------
+  Unified Login Page (Admin, Security Guard, and Resident all log in
+  from the same login page and are routed automatically by role):
+    Docker + Nginx mode:  http://localhost/login
+    Dev mode:             http://localhost:5173/login
+
+  Database (Docker MySQL):
+    Host:      127.0.0.1
+    Port:      3307
+    Database:  oakwood_db
+    Username:  oakwood_user
+    Password:  OakwoodPass2026!
+    phpMyAdmin: http://localhost:8081
+
+  Entrance Camera (Tapo C210 - 720p stream2):
+    rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2
+    Configured in: src/server/.env
+
+  Check running Docker containers:
+    docker compose ps

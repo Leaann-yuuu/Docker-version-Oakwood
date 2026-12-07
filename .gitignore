@@ -6,3 +6,6 @@ src/Mobile/.dart_tool/
 .DS_Store
 
 .env
+*.apk
+**/__pycache__/
+*.pyc
