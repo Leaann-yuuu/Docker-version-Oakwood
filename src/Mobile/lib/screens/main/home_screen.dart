@@ -31,12 +31,12 @@ class HomeScreen extends ConsumerWidget {
                 expandedHeight: 180.h,
                 pinned: true,
                 elevation: 0,
-                backgroundColor: const Color(0xFF0D1B4B),
+                backgroundColor: const Color(0xFF065F46),
                 flexibleSpace: FlexibleSpaceBar(
                   background: Container(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Color(0xFF0A0E27), Color(0xFF1D4ED8)],
+                        colors: [AppColors.palette.heroFrom, AppColors.palette.heroTo],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),

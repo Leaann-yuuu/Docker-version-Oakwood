@@ -145,11 +145,11 @@ const RequestSection = ({ title, tone, requests, onSelect, emptyText }: { title:
                 type="button"
                 key={request.update_request_id}
                 onClick={() => onSelect(request)}
-                className={`w-full rounded-xl border bg-white p-4 text-left shadow-sm transition hover:shadow-md dark:bg-zinc-800 ${tone === "blue" ? "border-blue-200 hover:border-blue-400 dark:border-blue-700 dark:hover:border-blue-500" : "border-purple-200 hover:border-purple-400 dark:border-purple-700 dark:hover:border-purple-500"}`}
+                className={`w-full rounded-xl border bg-white p-4 text-left shadow-sm transition hover:shadow-md dark:bg-zinc-900/80 ${tone === "blue" ? "border-blue-200 hover:border-blue-400 dark:border-blue-800 dark:hover:border-blue-500" : "border-emerald-200 hover:border-emerald-400 dark:border-emerald-800/70 dark:hover:border-emerald-500"}`}
             >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex flex-1 items-center gap-4">
-                        <span className={`hidden rounded-full px-3 py-1 text-xs font-bold md:inline-block ${tone === "blue" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"}`}>
+                        <span className={`hidden rounded-full px-3 py-1 text-xs font-bold md:inline-block ${tone === "blue" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"}`}>
                             {tone === "blue" ? "PROFILE UPDATE" : "GUEST ACCESS"}
                         </span>
                         <div className="grid flex-1 gap-4 text-sm md:grid-cols-4">
@@ -191,7 +191,7 @@ const RequestModal = ({ request, onClose, onApprove, onReject }: { request: Upda
                     <div className="mb-6 flex items-start justify-between gap-4 border-b border-zinc-200 pb-4 dark:border-zinc-700">
                         <div className="flex-1">
                             <div className="mb-3 flex flex-wrap items-center gap-3">
-                                <span className={`rounded-full px-3 py-1 text-xs font-bold ${tone === "blue" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"}`}>
+                                <span className={`rounded-full px-3 py-1 text-xs font-bold ${tone === "blue" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"}`}>
                                     {guest ? "GUEST ACCESS" : "PROFILE UPDATE"}
                                 </span>
                                 <h3 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{guest ? String(request.requested_changes.guest_name ?? "Guest") : residentName(request)}</h3>
@@ -225,8 +225,8 @@ const RequestModal = ({ request, onClose, onApprove, onReject }: { request: Upda
                         <div className="text-xs text-zinc-500">{request.admin_notes ? `Admin notes: ${request.admin_notes}` : ""}</div>
                         {request.status === "pending" && (
                             <div className="flex gap-2">
-                                <button type="button" onClick={onApprove} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Approve</button>
-                                <button type="button" onClick={onReject} className="rounded-lg px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">Reject</button>
+                                <button type="button" onClick={onApprove} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Approve</button>
+                                <button type="button" onClick={onReject} className="rounded-lg px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30">Reject</button>
                             </div>
                         )}
                     </div>
@@ -252,16 +252,16 @@ const GuestDetails = ({ request }: { request: UpdateRequestItem }) => {
     return (
         <div className="space-y-6">
             {guests && guests.length > 1 && (
-                <div className="flex items-center gap-2 rounded-lg border border-purple-300 bg-purple-100/60 px-4 py-2.5 text-sm font-semibold text-purple-900 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300">
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-100/60 px-4 py-2.5 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                     <span>Ticket for {guests.length} Guests</span>
                 </div>
             )}
             {guests ? (
                 <div className="space-y-4">
                     {guests.map((g: any, idx: number) => (
-                        <div key={idx} className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 dark:border-purple-800/60 dark:bg-purple-900/10">
-                            <h5 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-600 text-[10px] text-white">{idx + 1}</span>
+                        <div key={idx} className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/20">
+                            <h5 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white">{idx + 1}</span>
                                 {idx === 0 ? "Primary Guest / Driver" : `Guest #${idx + 1}`} - {String(g.name || g.guest_name || "Guest")}
                             </h5>
                             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -293,7 +293,7 @@ const GuestDetails = ({ request }: { request: UpdateRequestItem }) => {
                 <DetailTile tone="purple" label="Valid Until Date & Time" value={`${String(changes.access_end_date ?? changes.valid_until ?? changes.access_date ?? "N/A")} ${String(changes.access_end_time ?? "")}`.trim()} />
                 <DetailTile tone="purple" label="Pass Duration Preset" value={String(changes.pass_duration ?? "1_day").replace(/_/g, " ").toUpperCase()} />
             </DetailBlock>
-            <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 dark:border-purple-700 dark:bg-purple-900/20">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/20">
                 <h4 className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Reason for Access</h4>
                 <p className="text-sm text-zinc-900 dark:text-zinc-100">{String(request.requested_changes.access_reason ?? "N/A")}</p>
             </div>
@@ -304,23 +304,23 @@ const GuestDetails = ({ request }: { request: UpdateRequestItem }) => {
 const DetailBlock = ({ tone, title, children }: { tone: "blue" | "purple"; title: string; children: ReactNode }) => (
     <div className="border-b border-zinc-200 pb-6 dark:border-zinc-700">
         <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h4>
-        <div className={`rounded-lg p-4 ${tone === "blue" ? "bg-blue-50 dark:bg-blue-900/20" : "bg-purple-50 dark:bg-purple-900/20"}`}>
+        <div className={`rounded-lg p-4 ${tone === "blue" ? "bg-blue-50 dark:bg-blue-900/20" : "bg-emerald-50 dark:bg-emerald-950/25"}`}>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{children}</div>
         </div>
     </div>
 );
 
 const DetailTile = ({ tone, label, value, mono }: { tone: "blue" | "purple"; label: string; value: string; mono?: boolean }) => (
-    <div className={`rounded border bg-white p-3 dark:bg-zinc-800 ${tone === "blue" ? "border-blue-200 dark:border-blue-600" : "border-purple-200 dark:border-purple-600"}`}>
-        <p className={`mb-1 text-xs font-semibold uppercase ${tone === "blue" ? "text-blue-600 dark:text-blue-400" : "text-purple-600 dark:text-purple-400"}`}>{label}</p>
-        <p className={`break-words text-sm text-zinc-900 dark:text-zinc-100 ${mono ? "font-mono" : ""}`}>{value}</p>
+    <div className={`rounded border bg-white p-3 dark:bg-zinc-900/80 ${tone === "blue" ? "border-blue-200 dark:border-blue-700" : "border-emerald-200 dark:border-emerald-700/60"}`}>
+        <p className={`mb-1 text-xs font-semibold uppercase ${tone === "blue" ? "text-blue-600 dark:text-blue-400" : "text-emerald-700 dark:text-emerald-400"}`}>{label}</p>
+        <p className={`break-words text-sm text-zinc-900 dark:text-zinc-100 ${mono ? "font-plate" : ""}`}>{value}</p>
     </div>
 );
 
 const InfoPanel = ({ tone, title, items }: { tone: "blue" | "purple"; title: string; items: string[] }) => (
-    <div className={`rounded-xl border p-6 ${tone === "blue" ? "border-blue-200 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/20" : "border-purple-200 bg-purple-50 dark:border-purple-700 dark:bg-purple-900/20"}`}>
-        <h3 className={`mb-3 text-lg font-semibold ${tone === "blue" ? "text-blue-900 dark:text-blue-100" : "text-purple-900 dark:text-purple-100"}`}>{title}</h3>
-        <ul className={`space-y-2 text-sm ${tone === "blue" ? "text-blue-800 dark:text-blue-300" : "text-purple-800 dark:text-purple-300"}`}>
+    <div className={`rounded-xl border p-6 ${tone === "blue" ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20" : "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/25"}`}>
+        <h3 className={`mb-3 text-lg font-semibold ${tone === "blue" ? "text-blue-900 dark:text-blue-100" : "text-emerald-900 dark:text-emerald-100"}`}>{title}</h3>
+        <ul className={`space-y-2 text-sm ${tone === "blue" ? "text-blue-800 dark:text-blue-300" : "text-emerald-800 dark:text-emerald-300"}`}>
             {items.map((item) => <li key={item}>- {item}</li>)}
         </ul>
     </div>
@@ -328,10 +328,10 @@ const InfoPanel = ({ tone, title, items }: { tone: "blue" | "purple"; title: str
 
 const Stat = ({ label, value, tone }: { label: string; value: number; tone?: "yellow" | "green" | "red" }) => {
     const classes = {
-        default: "border-zinc-200 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100",
-        yellow: "border-yellow-200 bg-yellow-50 text-yellow-700 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400",
-        green: "border-green-200 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-900/20 dark:text-green-400",
-        red: "border-red-200 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-900/20 dark:text-red-400",
+        default: "border-zinc-200 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100",
+        yellow: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-300",
+        green: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-emerald-300",
+        red: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-700/60 dark:bg-rose-950/30 dark:text-rose-300",
     };
 
     return (

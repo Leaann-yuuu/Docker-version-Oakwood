@@ -9,24 +9,31 @@ class PaletteNotifier extends Notifier<AppPalette> {
 
   @override
   AppPalette build() {
-    _loadPersistedPalette();
+    _loadPersistedTheme();
     return AppColors.currentPalette;
   }
 
-  Future<void> _loadPersistedPalette() async {
+  Future<void> _loadPersistedTheme() async {
     try {
+      final savedMode = await _storage.getThemeMode();
+      if (savedMode != null && savedMode.isNotEmpty) {
+        final palette = AppPalette.fromString(savedMode);
+        AppColors.currentPalette = palette;
+        state = palette;
+        return;
+      }
+      // Graceful migration from legacy multi-palette key
       final savedPalette = await _storage.getPalette();
       if (savedPalette != null && savedPalette.isNotEmpty) {
         final palette = AppPalette.fromString(savedPalette);
         AppColors.currentPalette = palette;
         state = palette;
+        await _storage.saveThemeMode(palette.key);
         return;
       }
-      final savedMode = await _storage.getThemeMode();
-      if (savedMode == 'dark') {
-        AppColors.currentPalette = AppPalette.obsidian;
-        state = AppPalette.obsidian;
-      }
+      // First-launch default: Oakwood Emerald Light
+      AppColors.currentPalette = AppPalette.emeraldLight;
+      state = AppPalette.emeraldLight;
     } catch (_) {}
   }
 
@@ -35,15 +42,17 @@ class PaletteNotifier extends Notifier<AppPalette> {
     state = palette;
     try {
       await _storage.savePalette(palette.key);
-      await _storage.saveThemeMode(palette.isDark ? 'dark' : 'light');
+      await _storage.saveThemeMode(palette.key);
     } catch (_) {}
   }
 
-  Future<AppPalette> cyclePalette() async {
+  Future<AppPalette> toggleMode() async {
     final next = state.next;
     await setPalette(next);
     return next;
   }
+
+  Future<AppPalette> cyclePalette() => toggleMode();
 }
 
 final paletteProvider =
@@ -57,16 +66,14 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   }
 
   Future<void> toggleTheme() async {
-    await ref.read(paletteProvider.notifier).cyclePalette();
+    await ref.read(paletteProvider.notifier).toggleMode();
   }
 
   Future<void> setTheme(ThemeMode mode) async {
-    final current = ref.read(paletteProvider);
-    if (mode == ThemeMode.dark && !current.isDark) {
-      await ref.read(paletteProvider.notifier).setPalette(AppPalette.obsidian);
-    } else if (mode == ThemeMode.light && current.isDark) {
-      await ref.read(paletteProvider.notifier).setPalette(AppPalette.cobalt);
-    }
+    final target = mode == ThemeMode.dark
+        ? AppPalette.emeraldDark
+        : AppPalette.emeraldLight;
+    await ref.read(paletteProvider.notifier).setPalette(target);
   }
 }
 

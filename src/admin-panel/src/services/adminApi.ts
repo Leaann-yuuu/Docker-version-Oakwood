@@ -86,6 +86,7 @@ export const adminAuthApi = {
     gender: string
     birth_date: string
     email: string
+    username?: string
   }) => adminApi.post('/auth/admin/register', data),
 
   dashboardOverview: () => adminApi.get<DashboardOverviewData>('/dashboard/overview'),

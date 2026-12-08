@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
 
 import '../core/constants/api_constants.dart';
+import '../models/announcement_model.dart';
 import '../models/gate_log_model.dart';
 import '../models/notification_model.dart';
 import '../models/update_request_model.dart';
+import '../models/vehicle_model.dart';
 import '../models/visitor_request_model.dart';
 
 class ResidentService {
@@ -212,6 +214,67 @@ class ResidentService {
       data: payload,
     );
     return res.data as Map<String, dynamic>;
+  }
+
+  /// Fetch resident's registered vehicles (including pending OR/CR submissions).
+  Future<List<VehicleModel>> getMyVehicles() async {
+    try {
+      final res = await _dio.get(ApiConstants.myVehicles);
+      final data = res.data;
+      List rawList = [];
+      if (data is Map && data['vehicles'] is List) {
+        rawList = data['vehicles'] as List;
+      } else if (data is List) {
+        rawList = data;
+      }
+      return rawList
+          .map((e) => VehicleModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Submit a new vehicle with required Vehicle Registration (OR/CR) photo.
+  Future<Map<String, dynamic>> addVehicle({
+    required String plateNumber,
+    required String carModel,
+    required String carColor,
+    required String orCrImagePath,
+  }) async {
+    final fileName = orCrImagePath.split(RegExp(r'[/\\]')).last;
+    final formData = FormData.fromMap({
+      'plate_number': plateNumber.trim().toUpperCase(),
+      'car_model': carModel.trim(),
+      'car_color': carColor.trim(),
+      'or_cr_image': await MultipartFile.fromFile(
+        orCrImagePath,
+        filename: fileName.isNotEmpty ? fileName : 'or_cr.jpg',
+      ),
+    });
+
+    final res = await _dio.post(
+      ApiConstants.addVehicle,
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    return res.data as Map<String, dynamic>;
+  }
+
+  /// Fetch active subdivision-wide HOA announcements.
+  Future<List<AnnouncementModel>> getAnnouncements() async {
+    try {
+      final res = await _dio.get(ApiConstants.announcements);
+      final data = res.data;
+      final List rawList = (data is Map && data['announcements'] is List)
+          ? data['announcements'] as List
+          : const [];
+      return rawList
+          .map((e) => AnnouncementModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
 }

@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\UsernameService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Output\QROutputInterface;
 
 class UserController extends Controller
 {
+    public function __construct(
+        private readonly UsernameService $usernameService,
+    ) {}
     public function loadUsers(Request $request)
     {
         $search = $request->input('search');
@@ -45,6 +48,12 @@ class UserController extends Controller
 
     public function storeUser(Request $request)
     {
+        if ($request->has('username')) {
+            $request->merge([
+                'username' => $this->usernameService->normalize($request->input('username')),
+            ]);
+        }
+
         $validated = $request->validate([
             'add_user_profile_picture' => ['nullable', 'image', 'mimes:png,jpg,jpeg'],
             'first_name' => ['required', 'max:55'],
@@ -56,10 +65,16 @@ class UserController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'contact_number' => ['nullable', 'string', 'regex:/^[0-9]{11}$/'],
             'address' => ['nullable', 'string', 'max:255'],
-            'username' => ['required', 'min:6', 'max:12', Rule::unique('tbl_users', 'username')],
-            'password' => ['required', 'min:6', 'max:12', 'confirmed'],
-            'password_confirmation' => ['required', 'min:6', 'max:12']
-        ]);
+            'username' => $this->usernameService->validationRules(required: false),
+            'password' => ['required', 'min:6', 'max:50', 'confirmed'],
+            'password_confirmation' => ['required', 'min:6', 'max:50']
+        ], $this->usernameService->validationMessages());
+
+        $username = $validated['username'] ?? $this->usernameService->generate(
+            $validated['first_name'],
+            $validated['last_name'],
+            $validated['middle_name'] ?? null,
+        );
 
         if ($request->hasFile('add_user_profile_picture')) {
             $filenameWithExtension = $request->file('add_user_profile_picture');
@@ -84,7 +99,7 @@ class UserController extends Controller
             'email' => $validated['email'] ?? null,
             'contact_number' => $validated['contact_number'] ?? null,
             'address' => $validated['address'] ?? null,
-            'username' => $validated['username'],
+            'username' => $username,
             'password' => $validated['password'],
             'role' => 'security_guard',
         ]);
@@ -96,6 +111,12 @@ class UserController extends Controller
 
     public function updateUser(Request $request, User $user)
     {
+        if ($request->has('username')) {
+            $request->merge([
+                'username' => $this->usernameService->normalize($request->input('username')),
+            ]);
+        }
+
         $validated = $request->validate([
             'edit_user_profile_picture' => ['nullable', 'image', 'mimes:png,jpg,jpeg'],
             'first_name' => ['required', 'max:55'],
@@ -107,8 +128,8 @@ class UserController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'contact_number' => ['nullable', 'string', 'regex:/^[0-9]{11}$/'],
             'address' => ['nullable', 'string', 'max:255'],
-            'username' => ['required', 'min:6', 'max:50', Rule::unique('tbl_users', 'username')->ignore($user->user_id, 'user_id')]
-        ]);
+            'username' => $this->usernameService->validationRules($user->user_id, required: true),
+        ], $this->usernameService->validationMessages());
 
         if ($request->has('remove_profile_picture') && $request->remove_profile_picture == '1') {
             if ($user->profile_picture && Storage::exists('public/img/user/profile_picture/' . $user->profile_picture)) {

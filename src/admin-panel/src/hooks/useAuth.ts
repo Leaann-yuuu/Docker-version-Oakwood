@@ -23,6 +23,7 @@ interface AuthContextValue {
     gender: string
     birth_date: string
     email: string
+    username?: string
   }) => Promise<unknown>
 }
 
@@ -83,6 +84,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       gender: string
       birth_date: string
       email: string
+      username?: string
     }) => {
       return adminAuthApi.register(data)
     },

@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/notification_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/guard_provider.dart';
 import '../../providers/resident_provider.dart';
 import '../../widgets/custom_floating_nav_bar.dart';
 import '../../widgets/modals/notification_detail_dialog.dart';
+import 'guard_gate_remote_screen.dart';
+import 'guard_visitors_screen.dart';
 import 'profile_screen.dart';
 import 'resident_home_screen.dart';
 import 'resident_notifications_screen.dart';
@@ -113,8 +116,14 @@ class _MainScreenState extends ConsumerState<MainScreen>
       if (newUnread.isNotEmpty) {
         // Automatically refresh providers so lists, badges, and home screen update with no refresh needed
         ref.invalidate(notificationsProvider);
-        ref.invalidate(myVisitorRequestsProvider);
-        ref.invalidate(myGateLogsProvider);
+        final role = user.role?.toLowerCase() ?? '';
+        if (role == 'security_guard' || role == 'guard') {
+          ref.invalidate(guardVisitorRequestsProvider);
+          ref.invalidate(guardRemoteHistoryProvider);
+        } else {
+          ref.invalidate(myVisitorRequestsProvider);
+          ref.invalidate(myGateLogsProvider);
+        }
 
         // Queue incoming notifications for automatic pop-up
         _pendingNotificationPopups.addAll(newUnread);
@@ -181,27 +190,49 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).value;
+    final role = user?.role?.toLowerCase() ?? '';
+    final isGuard = role == 'security_guard' || role == 'guard';
+
     final notifsAsync = ref.watch(notificationsProvider);
     final hasUnreadNotifs = notifsAsync.maybeWhen(
       data: (list) => list.any((n) => !n.isRead),
       orElse: () => false,
     );
 
-    final visitorsAsync = ref.watch(myVisitorRequestsProvider);
-    final hasPendingVisitors = visitorsAsync.maybeWhen(
-      data: (list) => list.any((r) => r.isPendingWalkin),
-      orElse: () => false,
-    );
+    final bool hasPendingVisitors;
+    if (isGuard) {
+      final guardVisitorsAsync = ref.watch(guardVisitorRequestsProvider);
+      hasPendingVisitors = guardVisitorsAsync.maybeWhen(
+        data: (list) => list.any(
+          (r) => (r['status']?.toString().toUpperCase() ?? '') == 'PENDING',
+        ),
+        orElse: () => false,
+      );
+    } else {
+      final visitorsAsync = ref.watch(myVisitorRequestsProvider);
+      hasPendingVisitors = visitorsAsync.maybeWhen(
+        data: (list) => list.any((r) => r.isPendingWalkin),
+        orElse: () => false,
+      );
+    }
 
-    final tabs = [
-      ResidentHomeScreen(
-        onNavigateTab: _onNavigateTab,
-        isActive: _currentIndex == 0,
-      ),
-      const ResidentVisitorsScreen(),
-      const ResidentNotificationsScreen(),
-      ProfileScreen(isActive: _currentIndex == 3),
-    ];
+    final tabs = isGuard
+        ? [
+            GuardGateRemoteScreen(isActive: _currentIndex == 0),
+            const GuardVisitorsScreen(),
+            const ResidentNotificationsScreen(),
+            ProfileScreen(isActive: _currentIndex == 3),
+          ]
+        : [
+            ResidentHomeScreen(
+              onNavigateTab: _onNavigateTab,
+              isActive: _currentIndex == 0,
+            ),
+            const ResidentVisitorsScreen(),
+            const ResidentNotificationsScreen(),
+            ProfileScreen(isActive: _currentIndex == 3),
+          ];
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -211,14 +242,24 @@ class _MainScreenState extends ConsumerState<MainScreen>
         selectedIndex: _currentIndex,
         onItemSelected: (i) => setState(() => _currentIndex = i),
         items: [
-          const NavItemData(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
-            label: 'Home',
-          ),
+          if (isGuard)
+            const NavItemData(
+              icon: Icons.sensors_outlined,
+              selectedIcon: Icons.sensors_rounded,
+              label: 'Remote',
+            )
+          else
+            const NavItemData(
+              icon: Icons.home_outlined,
+              selectedIcon: Icons.home_rounded,
+              label: 'Home',
+            ),
           NavItemData(
-            icon: Icons.people_outline_rounded,
-            selectedIcon: Icons.people_rounded,
+            icon: isGuard
+                ? Icons.badge_outlined
+                : Icons.people_outline_rounded,
+            selectedIcon:
+                isGuard ? Icons.badge_rounded : Icons.people_rounded,
             label: 'Visitors',
             hasBadge: hasPendingVisitors,
           ),

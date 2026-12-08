@@ -3,11 +3,72 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_colors.dart';
 
+/// Unified Oakwood Typography helpers aligned with DESIGN_SYSTEM.md:
+/// - Instrument Sans: Primary UI & body copy
+/// - Cormorant Garamond: Brand wordmarks & editorial display accents
+/// - JetBrains Mono: License plate badges, timestamps, gate/log codes
+class AppTypography {
+  AppTypography._();
+
+  static String get sansFontFamily => GoogleFonts.instrumentSans().fontFamily!;
+  static String get serifFontFamily =>
+      GoogleFonts.cormorantGaramond().fontFamily!;
+  static String get monoFontFamily => GoogleFonts.jetBrainsMono().fontFamily!;
+
+  static TextStyle sans({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) =>
+      GoogleFonts.instrumentSans(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+      );
+
+  static TextStyle serif({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+    FontStyle? fontStyle,
+  }) =>
+      GoogleFonts.cormorantGaramond(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+        fontStyle: fontStyle,
+      );
+
+  static TextStyle mono({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) =>
+      GoogleFonts.jetBrainsMono(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing ?? 0.6,
+        height: height,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+}
+
 class AppTheme {
   AppTheme._();
 
-  // Font Family — Plus Jakarta Sans (matching Oakwood UI showcase)
-  static String get _fontFamily => GoogleFonts.plusJakartaSans().fontFamily!;
+  // Primary Font Family — Instrument Sans (unified across Web & Mobile)
+  static String get _fontFamily => AppTypography.sansFontFamily;
 
   static ThemeData forPalette(AppPalette palette) {
     final p = AppPaletteColors.of(palette);
@@ -15,11 +76,10 @@ class AppTheme {
   }
 
   static ThemeData get lightTheme =>
-      _buildLightTheme(AppPaletteColors.of(AppColors.currentPalette.isDark
-          ? AppPalette.cobalt
-          : AppColors.currentPalette));
+      _buildLightTheme(AppPaletteColors.emeraldLight);
 
-  static ThemeData get darkTheme => _buildDarkTheme(AppPaletteColors.obsidian);
+  static ThemeData get darkTheme =>
+      _buildDarkTheme(AppPaletteColors.emeraldDark);
 
   static ThemeData _buildLightTheme(AppPaletteColors p) => ThemeData(
         useMaterial3: true,
@@ -62,17 +122,43 @@ class AppTheme {
             fontWeight: FontWeight.bold,
             color: p.textMain,
           ),
+          headlineSmall: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: p.textMain,
+          ),
           titleLarge: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
             color: p.textMain,
           ),
+          titleMedium: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: p.textMain,
+          ),
+          titleSmall: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: p.textMain,
+          ),
           bodyLarge: TextStyle(fontSize: 16, color: p.textMain),
           bodyMedium: TextStyle(fontSize: 14, color: p.textMuted),
+          bodySmall: TextStyle(fontSize: 12, color: p.textMuted),
           labelLarge: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
             color: Colors.white,
+          ),
+          labelMedium: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: p.textMuted,
+          ),
+          labelSmall: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: p.textMuted,
           ),
         ),
 
@@ -185,7 +271,7 @@ class AppTheme {
           surface: p.bgCard,
           onSurface: p.textMain,
           onSurfaceVariant: p.textMuted,
-          onPrimary: const Color(0xFF0F172A),
+          onPrimary: Colors.white,
         ),
         scaffoldBackgroundColor: p.bgApp,
         cardColor: p.bgCard,
@@ -274,8 +360,8 @@ class AppTheme {
         // ── Elevated Button ──
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: p.accent,
-            foregroundColor: const Color(0xFF0F172A),
+            backgroundColor: const Color(0xFF059669),
+            foregroundColor: Colors.white,
             minimumSize: const Size(double.infinity, 52),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
@@ -350,9 +436,9 @@ class AppTheme {
         ),
 
         // ── FAB ──
-        floatingActionButtonTheme: FloatingActionButtonThemeData(
-          backgroundColor: p.accent,
-          foregroundColor: const Color(0xFF0F172A),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Color(0xFF059669),
+          foregroundColor: Colors.white,
         ),
 
         // ── SnackBar ──

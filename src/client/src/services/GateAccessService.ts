@@ -12,6 +12,20 @@ const GateAccessService = {
     storeResident: (data: Record<string, unknown>) => AxiosInstance.post("/resident/storeResident", data),
     updateResident: (id: number, data: Record<string, unknown>) => AxiosInstance.put(`/resident/updateResident/${id}`, data),
     destroyResident: (id: number) => AxiosInstance.delete(`/resident/destroyResident/${id}`),
+    toggleResidentStatus: (id: number, is_approved?: boolean) =>
+        AxiosInstance.put(`/resident/${id}/toggle-status`, is_approved !== undefined ? { is_approved } : {}),
+    loadAnnouncements: () => AxiosInstance.get("/announcements"),
+    createAnnouncement: (data: { title: string; message: string; priority: string; expires_at?: string | null }) =>
+        AxiosInstance.post("/announcements", data),
+    deleteAnnouncement: (id: number) => AxiosInstance.delete(`/announcements/${id}`),
+    adminAddVehicle: (residentId: number, data: FormData | Record<string, unknown>) =>
+        AxiosInstance.post(`/resident/${residentId}/vehicle`, data, data instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined),
+    adminUpdateVehicleStatus: (residentId: number, vehicleId: number, status: "approved" | "pending" | "rejected" | "suspended") =>
+        AxiosInstance.put(`/resident/${residentId}/vehicle/${vehicleId}/status`, { status }),
+    adminSetPrimaryVehicle: (residentId: number, vehicleId: number) =>
+        AxiosInstance.put(`/resident/${residentId}/vehicle/${vehicleId}/primary`),
+    adminDeleteVehicle: (residentId: number, vehicleId: number) =>
+        AxiosInstance.delete(`/resident/${residentId}/vehicle/${vehicleId}`),
 
     loadGateLogs: (page: number, filters: { direction?: string; status?: string; search?: string; period?: string } = {}) => {
         const params = new URLSearchParams({ page: String(page) });

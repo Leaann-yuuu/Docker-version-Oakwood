@@ -31,8 +31,8 @@ class _SkeletonShimmerState extends State<SkeletonShimmer>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = isDark ? const Color(0xFF1E1B4B) : const Color(0xFFE2E8F0);
-    final highlightColor = isDark ? const Color(0xFF3B3380) : const Color(0xFFF1F5F9);
+    final baseColor = isDark ? const Color(0xFF121C16) : const Color(0xFFE2EBE6);
+    final highlightColor = isDark ? const Color(0xFF1D2E24) : const Color(0xFFF1F7F4);
 
     return AnimatedBuilder(
       animation: _controller,
@@ -89,7 +89,7 @@ class SkeletonBox extends StatelessWidget {
       height: height,
       margin: margin,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFE2E8F0),
+        color: isDark ? const Color(0xFF121C16) : const Color(0xFFE2EBE6),
         borderRadius: BorderRadius.circular(borderRadius),
       ),
     );

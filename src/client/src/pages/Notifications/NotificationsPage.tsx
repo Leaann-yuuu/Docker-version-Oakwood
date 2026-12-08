@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import GateAccessService from "../../services/GateAccessService";
-import type { NotificationItem, UpdateRequestItem } from "../../interfaces/GateInterface";
+import type { AnnouncementItem, NotificationItem, UpdateRequestItem } from "../../interfaces/GateInterface";
 import { resolveDocumentUrl } from "../../config/endpoints";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface RegistrationApprovalPayload {
   full_name?: string;
@@ -112,8 +113,17 @@ const getResidentName = (request?: UpdateRequestItem | null) => {
 };
 
 const NotificationsPage = () => {
+    const { isAdmin } = useAuth();
     const [items, setItems] = useState<NotificationItem[]>([]);
     const [allRequests, setAllRequests] = useState<UpdateRequestItem[]>([]);
+    const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+    const [showAnnounceModal, setShowAnnounceModal] = useState(false);
+    const [annTitle, setAnnTitle] = useState("");
+    const [annMessage, setAnnMessage] = useState("");
+    const [annPriority, setAnnPriority] = useState<"info" | "warning" | "urgent">("info");
+    const [annExpiresAt, setAnnExpiresAt] = useState("");
+    const [annSending, setAnnSending] = useState(false);
+
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState<"approved" | "rejected" | null>(null);
 
@@ -128,14 +138,57 @@ const NotificationsPage = () => {
         setLoading(true);
         Promise.all([
             GateAccessService.loadNotifications(1),
-            GateAccessService.loadUpdateRequests(1)
+            GateAccessService.loadUpdateRequests(1),
+            GateAccessService.loadAnnouncements().catch(() => ({ data: { announcements: [] } })),
         ])
-            .then(([notifRes, reqRes]) => {
+            .then(([notifRes, reqRes, annRes]) => {
                 setItems(notifRes.data.notifications.data ?? []);
                 setAllRequests(reqRes.data.requests.data ?? []);
+                setAnnouncements(annRes.data?.announcements ?? []);
             })
             .catch((e) => console.error(e))
             .finally(() => setLoading(false));
+    };
+
+    const handleBroadcastAnnouncement = async (e: FormEvent) => {
+        e.preventDefault();
+        if (!annTitle.trim() || !annMessage.trim()) return;
+        setAnnSending(true);
+        try {
+            const res = await GateAccessService.createAnnouncement({
+                title: annTitle.trim(),
+                message: annMessage.trim(),
+                priority: annPriority,
+                expires_at: annExpiresAt ? annExpiresAt : null,
+            });
+            setActionFeedback({
+                type: "success",
+                text: res.data?.message || "HOA Announcement broadcast to residents.",
+            });
+            setShowAnnounceModal(false);
+            setAnnTitle("");
+            setAnnMessage("");
+            setAnnPriority("info");
+            setAnnExpiresAt("");
+            load();
+        } catch (err: unknown) {
+            const axiosErr = err as { response?: { data?: { message?: string } } };
+            setActionFeedback({
+                type: "error",
+                text: axiosErr.response?.data?.message || "Failed to broadcast announcement.",
+            });
+        } finally {
+            setAnnSending(false);
+        }
+    };
+
+    const handleDeleteAnnouncement = async (id: number) => {
+        try {
+            await GateAccessService.deleteAnnouncement(id);
+            setAnnouncements((prev) => prev.filter((a) => a.announcement_id !== id));
+        } catch {
+            setActionFeedback({ type: "error", text: "Failed to remove announcement." });
+        }
     };
 
     useEffect(() => {
@@ -312,6 +365,16 @@ const NotificationsPage = () => {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={() => setShowAnnounceModal(true)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 active:scale-95 cursor-pointer"
+                        >
+                            📢 Broadcast HOA Notice
+                        </button>
+                    )}
+
                     <button
                         type="button"
                         onClick={() => setStatusFilter(statusFilter === "approved" ? null : "approved")}
@@ -377,7 +440,167 @@ const NotificationsPage = () => {
                     >
                         ✕
                     </button>
+                    {actionFeedback.type === "error" && (
+                        <button
+                            type="button"
+                            onClick={() => setActionFeedback(null)}
+                            className="ml-4 text-xs opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                            Dismiss
+                        </button>
+                    )}
                 </div>
+            )}
+
+            {/* HOA Announcements Section */}
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-800 space-y-3">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                            HOA Subdivision Announcements ({announcements.length})
+                        </h3>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Active notices pinned on residents&apos; mobile Home screen &amp; sent via push alerts
+                        </p>
+                    </div>
+                </div>
+                {announcements.length > 0 ? (
+                    <div className="grid gap-3 md:grid-cols-2">
+                        {announcements.map((ann) => {
+                            const badgeCls =
+                                ann.priority === "urgent"
+                                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                                    : ann.priority === "warning"
+                                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                        : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
+                            return (
+                                <div
+                                    key={ann.announcement_id}
+                                    className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-700 dark:bg-zinc-900/50 space-y-1.5"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeCls}`}>
+                                                {ann.priority}
+                                            </span>
+                                            <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                                                {ann.title}
+                                            </h4>
+                                        </div>
+                                        {isAdmin && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteAnnouncement(ann.announcement_id)}
+                                                className="text-xs font-semibold text-rose-500 hover:text-rose-400 cursor-pointer"
+                                            >
+                                                Remove
+                                            </button>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-zinc-600 dark:text-zinc-300 whitespace-pre-line">
+                                        {ann.message}
+                                    </p>
+                                    <p className="text-[11px] text-zinc-400">
+                                        Posted {formatDateTime(ann.created_at)}
+                                        {ann.expires_at ? ` • Expires ${formatDateOnly(ann.expires_at)}` : ""}
+                                    </p>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        No active HOA notices right now.
+                    </p>
+                )}
+            </div>
+
+            {showAnnounceModal && createPortal(
+                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-[#18181b] text-zinc-900 dark:text-zinc-100 space-y-4">
+                        <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+                            <div>
+                                <h3 className="text-lg font-bold">Broadcast HOA Announcement</h3>
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                    Sends an instant push notification to all active homeowners and pins it on their Home screen.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowAnnounceModal(false)}
+                                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <form onSubmit={handleBroadcastAnnouncement} className="space-y-4">
+                            <label className="block space-y-1">
+                                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Title *</span>
+                                <input
+                                    required
+                                    maxLength={150}
+                                    value={annTitle}
+                                    onChange={(e) => setAnnTitle(e.target.value)}
+                                    placeholder="e.g. Scheduled Water Maintenance Tomorrow"
+                                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                />
+                            </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="block space-y-1">
+                                    <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Priority</span>
+                                    <select
+                                        value={annPriority}
+                                        onChange={(e) => setAnnPriority(e.target.value as "info" | "warning" | "urgent")}
+                                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                    >
+                                        <option value="info">Info (General Notice)</option>
+                                        <option value="warning">Warning (Maintenance / Utility)</option>
+                                        <option value="urgent">Urgent (Security / Emergency)</option>
+                                    </select>
+                                </label>
+                                <label className="block space-y-1">
+                                    <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Expires On (Optional)</span>
+                                    <input
+                                        type="date"
+                                        value={annExpiresAt}
+                                        onChange={(e) => setAnnExpiresAt(e.target.value)}
+                                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                    />
+                                </label>
+                            </div>
+                            <label className="block space-y-1">
+                                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Message *</span>
+                                <textarea
+                                    required
+                                    rows={4}
+                                    maxLength={2000}
+                                    value={annMessage}
+                                    onChange={(e) => setAnnMessage(e.target.value)}
+                                    placeholder="Write the subdivision announcement details here..."
+                                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                />
+                            </label>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAnnounceModal(false)}
+                                    disabled={annSending}
+                                    className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={annSending}
+                                    className="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                                >
+                                    {annSending ? "Broadcasting..." : "Send to All Residents"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>,
+                document.body
             )}
 
             {loading ? <ClientNotificationsSkeleton /> : (
@@ -554,7 +777,7 @@ const NotificationsPage = () => {
                             {/* Modal Header */}
                             <div className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4 dark:border-zinc-800">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                                         <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                         </svg>
@@ -644,8 +867,8 @@ const NotificationsPage = () => {
                                         </div>
 
                                         {/* Guest Information Section */}
-                                        <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-4 dark:border-purple-900/30 dark:bg-purple-950/20">
-                                            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                                            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                                                 </svg>
@@ -683,7 +906,7 @@ const NotificationsPage = () => {
 
                                         {/* Vehicle Information Section */}
                                         <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
-                                            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                                            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 16l-2-6H7L5 16m14 0a2 2 0 01-2 2H7a2 2 0 01-2-2m14 0H5m14 0a2 2 0 002-2v-3a2 2 0 00-2-2H5a2 2 0 00-2 2v3a2 2 0 002 2m2 4h.01M17 20h.01" />
                                                 </svg>
@@ -692,7 +915,7 @@ const NotificationsPage = () => {
                                             <div className="grid gap-3 sm:grid-cols-3">
                                                 <div>
                                                     <span className="block text-[11px] font-semibold text-zinc-400">PLATE NUMBER</span>
-                                                    <span className="inline-block mt-0.5 rounded-md border border-purple-300 bg-purple-50 px-2.5 py-1 font-mono text-sm font-bold text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                                                    <span className="inline-block mt-0.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-plate text-sm font-bold text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300">
                                                         {selectedRequest.requested_changes?.guest_plate_number || "NO VEHICLE"}
                                                     </span>
                                                 </div>
@@ -748,7 +971,7 @@ const NotificationsPage = () => {
                                                         <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                                                             Applicant Information
                                                         </h4>
-                                                        <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                                                             {formatRoleBadge(regData.role)}
                                                         </span>
                                                     </div>
@@ -795,13 +1018,13 @@ const NotificationsPage = () => {
                                                 {/* Vehicle Information */}
                                                 {(regData.plate_number || regData.vehicle_type) && (
                                                     <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
-                                                        <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                                        <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                                                             Vehicle Information
                                                         </h4>
                                                         <div className="grid gap-3 sm:grid-cols-2">
                                                             <div>
                                                                 <span className="block text-[11px] font-semibold text-zinc-400">PLATE NUMBER</span>
-                                                                <span className="inline-block mt-0.5 rounded-md border border-purple-300 bg-purple-50 px-2.5 py-1 font-mono text-sm font-bold text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                                                                <span className="inline-block mt-0.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-plate text-sm font-bold text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300">
                                                                     {regData.plate_number || "N/A"}
                                                                 </span>
                                                             </div>

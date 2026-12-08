@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/toast_helper.dart';
 import '../../models/visitor_request_model.dart';
 import '../../providers/resident_provider.dart';
+import '../../widgets/modals/visitor_qr_pass_dialog.dart';
 
 class ResidentVisitorsScreen extends ConsumerStatefulWidget {
   const ResidentVisitorsScreen({super.key});
@@ -798,6 +799,31 @@ class _VisitorPassCard extends StatelessWidget {
               ),
             )
           else
+            if (request.qrCodePayload != null && request.qrCodePayload!.isNotEmpty) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => VisitorQrPassDialog.show(context, request),
+                  icon: Icon(Icons.qr_code_2_rounded, size: 18.r),
+                  label: Text(
+                    'Show Visitor QR Pass',
+                    style: TextStyle(
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: BorderSide(color: AppColors.primary),
+                    padding: EdgeInsets.symmetric(vertical: 10.h),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: 10.h),
+            ],
             Row(
               children: [
                 Expanded(
@@ -994,7 +1020,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                               horizontal: 7.w, vertical: 2.h),
                           decoration: BoxDecoration(
                             color: req.requestedBy == 'guard'
-                                ? const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.25 : 0.10)
+                                ? const Color(0xFFD97706).withValues(alpha: isDark ? 0.25 : 0.12)
                                 : AppColors.primaryLight,
                             borderRadius: BorderRadius.circular(6.r),
                           ),
@@ -1006,7 +1032,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                               fontSize: 9.5.sp,
                               fontWeight: FontWeight.bold,
                               color: req.requestedBy == 'guard'
-                                  ? (isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED))
+                                  ? (isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309))
                                   : AppColors.primary,
                             ),
                           ),

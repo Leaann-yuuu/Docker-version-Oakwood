@@ -214,7 +214,7 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
           {notification && (
             <div className={`mb-4 rounded-lg border px-4 py-3 text-sm font-medium ${
               notification.type === 'error' 
-                ? 'border-red-500/30 bg-red-500/10 text-red-200' 
+                ? 'border-rose-500/30 bg-rose-500/10 text-rose-200' 
                 : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
             }`}>
               {notification.message}
@@ -222,7 +222,7 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
           )}
 
           {/* ── Profile Header with Expanded Cover Banner ── */}
-          <div className="mb-6 sm:mb-8 overflow-hidden rounded-2xl border border-white/10 bg-[#16161c]/90 shadow-2xl">
+          <div className="mb-6 sm:mb-8 overflow-hidden rounded-2xl border border-emerald-500/20 bg-[#0b120e]/95 shadow-2xl">
             {/* Expanded Top Cover Banner (Login Form Background Image containing "My Profile" text & close button) */}
             <div className="relative h-48 sm:h-56 w-full overflow-hidden">
               <img
@@ -230,8 +230,8 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
                 alt="Cover Banner"
                 className="absolute inset-0 h-full w-full object-cover scale-105"
               />
-              {/* Gradient overlays for crisp readability and login backdrop aesthetic */}
-              <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-indigo-950/45 to-purple-950/70" />
+              {/* Gradient overlays for crisp readability and Oakwood Emerald aesthetic */}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-emerald-950/55 to-[#050806]/85" />
               <div
                 className="pointer-events-none absolute inset-0 opacity-25"
                 style={{
@@ -326,7 +326,7 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
                             setAvatarMenuOpen(false)
                             await handleRemovePhoto()
                           }}
-                          className="relative z-10 w-full flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-md transition border border-red-400/30 active:scale-95 cursor-pointer"
+                          className="relative z-10 w-full flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-md transition border border-rose-400/30 active:scale-95 cursor-pointer"
                         >
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -384,7 +384,7 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
                   <button 
                     type="button"
                     onClick={onLogout} 
-                    className="rounded-xl border border-red-500/30 bg-red-500/15 px-5 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-500/25 active:scale-95"
+                    className="rounded-xl border border-rose-500/30 bg-rose-500/15 px-5 py-2 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/25 active:scale-95"
                   >
                     Sign Out
                   </button>
@@ -405,7 +405,7 @@ const AdminProfileModal = ({ isOpen, onClose, user, onLogout }: AdminProfileModa
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
                   <span>{user.email || user.username || "Admin Account"}</span>
                   <span className="text-zinc-600">&bull;</span>
-                  <span className="capitalize text-blue-300 font-medium">{user.role} Member</span>
+                  <span className="text-emerald-300 font-medium">{user.role === 'admin' ? 'Administrator' : `${user.role} Member`}</span>
                   <span className="text-zinc-600">&bull;</span>
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
                     <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />

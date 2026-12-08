@@ -68,7 +68,7 @@ class _AuthPageLayoutState extends State<AuthPageLayout>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0C29),
+      backgroundColor: const Color(0xFF050806),
       body: Stack(
         children: [
           // 1. Fullscreen Backdrop Image
@@ -77,12 +77,12 @@ class _AuthPageLayoutState extends State<AuthPageLayout>
               'assets/images/subdivision-gate-background.png',
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(
-                color: const Color(0xFF1E1B4B),
+                color: const Color(0xFF06281C),
               ),
             ),
           ),
 
-          // 2. Twilight Indigo / Purple Gradient Overlay (Original)
+          // 2. Oakwood Deep Emerald Gradient Overlay (unified with Web AuthPageLayout)
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
@@ -90,9 +90,9 @@ class _AuthPageLayoutState extends State<AuthPageLayout>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x991E1B4B), // indigo-950/60
-                    Color(0x662E1065), // violet-950/40
-                    Color(0x7A3B0764), // purple-950/48
+                    Color(0xB3022C22), // emerald-950/70
+                    Color(0x99050806), // forest-obsidian/60
+                    Color(0xBF022C22), // emerald-950/75
                   ],
                 ),
               ),
@@ -129,15 +129,15 @@ class _AuthPageLayoutState extends State<AuthPageLayout>
                                 vertical: 32.h,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0x6B1E1B4B), // rgba(30, 27, 75, 0.42)
+                                color: const Color(0x9406140E), // rgba(6, 20, 14, 0.58)
                                 borderRadius: BorderRadius.circular(28.r),
                                 border: Border.all(
-                                  color: const Color(0x40FFFFFF), // Colors.white.withAlpha(64)
+                                  color: const Color(0x406EE7B7), // emerald-300/25
                                   width: 1,
                                 ),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x59000000), // Colors.black.withAlpha(89)
+                                    color: Color(0x80000000),
                                     blurRadius: 40,
                                     offset: Offset(0, 16),
                                   ),

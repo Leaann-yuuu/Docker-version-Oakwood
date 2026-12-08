@@ -254,7 +254,7 @@ class _ConfirmationDialogContentState extends State<_ConfirmationDialogContent>
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _handleConfirm,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF7C3AED), // violet-600
+                              backgroundColor: const Color(0xFF059669), // emerald-600
                               foregroundColor: Colors.white,
                               elevation: 6,
                               padding: EdgeInsets.symmetric(vertical: 14.h),

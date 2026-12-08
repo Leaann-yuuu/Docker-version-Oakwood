@@ -1,4 +1,19 @@
 services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: oakwood-tunnel
+    restart: unless-stopped
+    # Free Quick Tunnel (no domain required — generates a https://*.trycloudflare.com URL).
+    # To switch to a permanent custom domain later, replace the command below with:
+    #   command: tunnel --no-autoupdate run
+    #   environment:
+    #     TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    command: tunnel --no-autoupdate --url http://nginx:80
+    depends_on:
+      - nginx
+    networks:
+      - oakwood-network
+
   nginx:
     image: nginx:alpine
     container_name: oakwood-nginx

@@ -299,7 +299,7 @@ const DashboardPage = () => {
                         </div>
                         <div>
                             <h1 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-white">Resident Car Entry &amp; Exit Monitor</h1>
-                            <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">Gate Security System &mdash; Security Guard Portal &nbsp;&bull;&nbsp; <span className="text-zinc-700 dark:text-zinc-200 font-semibold">Welcome, {displayName}</span></p>
+                            <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">Gate Security System &mdash; {user?.user?.role === 'admin' ? 'Administrator Portal' : 'Security Guard Portal'} &nbsp;&bull;&nbsp; <span className="text-zinc-700 dark:text-zinc-200 font-semibold">Welcome, {displayName}</span></p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2.5 self-start rounded-full bg-white/85 dark:bg-zinc-800/85 border border-zinc-200/80 dark:border-white/10 px-4 py-2 text-zinc-700 dark:text-zinc-300 shadow-xs backdrop-blur-md md:self-auto">

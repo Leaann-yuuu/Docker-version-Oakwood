@@ -4,6 +4,7 @@ import '../core/network/dio_client.dart';
 import '../core/storage/secure_storage.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/push_notification_service.dart';
 
 // ── SecureStorage provider ────────────────────────────────────────────────────
 final secureStorageProvider = Provider<SecureStorage>((ref) => SecureStorage());
@@ -25,7 +26,10 @@ class AuthNotifier extends AsyncNotifier<User?> {
 
     try {
       final service = ref.read(authServiceProvider);
-      return await service.me();
+      final user = await service.me();
+      // Sync FCM device token for instant background push alerts
+      PushNotificationService.instance.syncTokenWithServer(ref.read(dioProvider));
+      return user;
     } catch (_) {
       await storage.deleteToken();
       return null;
@@ -34,9 +38,12 @@ class AuthNotifier extends AsyncNotifier<User?> {
 
   Future<void> setUser(User user) async {
     state = AsyncData(user);
+    PushNotificationService.instance.syncTokenWithServer(ref.read(dioProvider));
   }
 
   Future<void> logout() async {
+    await PushNotificationService.instance
+        .unregisterTokenFromServer(ref.read(dioProvider));
     final service = ref.read(authServiceProvider);
     await service.logout();
     state = const AsyncData(null);

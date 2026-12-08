@@ -16,9 +16,9 @@ const AuthPageLayout: FC<AuthPageLayoutProps> = ({ children }) => {
                 aria-hidden
             />
 
-            {/* Twilight dark grading overlay */}
+            {/* Oakwood deep emerald grading overlay */}
             <div
-                className="absolute inset-0 bg-gradient-to-b from-indigo-950/50 via-violet-950/35 to-purple-950/45"
+                className="absolute inset-0 bg-gradient-to-b from-emerald-950/70 via-[#050806]/60 to-emerald-950/75"
                 aria-hidden
             />
 
@@ -39,9 +39,9 @@ const AuthPageLayout: FC<AuthPageLayoutProps> = ({ children }) => {
 
             <div className="relative z-10 flex min-h-screen items-center justify-center px-5 py-12 sm:px-8">
                 <div
-                    className="auth-login-card-animate w-full max-w-[440px] rounded-[28px] border border-white/25 px-10 py-12 shadow-2xl shadow-black/45 sm:px-11 sm:py-12"
+                    className="auth-login-card-animate w-full max-w-[440px] rounded-[28px] border border-emerald-300/25 px-10 py-12 shadow-2xl shadow-black/50 sm:px-11 sm:py-12"
                     style={{
-                        background: "rgba(30, 27, 75, 0.42)",
+                        background: "rgba(6, 20, 14, 0.58)",
                         backdropFilter: "blur(18px)",
                         WebkitBackdropFilter: "blur(18px)",
                     }}

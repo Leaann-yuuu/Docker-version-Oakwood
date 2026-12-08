@@ -120,13 +120,13 @@ class _ActionConfirmDialogState extends State<ActionConfirmDialog>
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Color(0xB3141030), // rgba(20,16,48,0.7)
-                          Color(0xCC0E0C24), // rgba(14,12,36,0.8)
+                          Color(0xEB0B120E),
+                          Color(0xF5050806),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(24.r),
                       border: Border.all(
-                        color: Colors.white.withAlpha(25),
+                        color: const Color(0x4010B981),
                         width: 1,
                       ),
                       boxShadow: const [

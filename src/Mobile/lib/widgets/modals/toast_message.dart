@@ -138,13 +138,13 @@ class _ToastMessageState extends State<ToastMessage>
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Color(0xB3141030), // rgba(20,16,48,0.7)
-                            Color(0xCC0E0C24), // rgba(14,12,36,0.8)
+                            Color(0xEB0B120E), // forest card 92%
+                            Color(0xF5050806), // forest obsidian 96%
                           ],
                         ),
                         borderRadius: BorderRadius.circular(24.r),
                         border: Border.all(
-                          color: Colors.white.withAlpha(25),
+                          color: const Color(0x4010B981),
                           width: 1,
                         ),
                         boxShadow: const [
@@ -179,10 +179,10 @@ class _ToastMessageState extends State<ToastMessage>
                                     width: 30.r,
                                     height: 30.r,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF18181B), // zinc-900
+                                      color: const Color(0xFF050806),
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: const Color(0xFF13112A),
+                                        color: const Color(0xFF0B120E),
                                         width: 2.5,
                                       ),
                                     ),
@@ -191,7 +191,7 @@ class _ToastMessageState extends State<ToastMessage>
                                           ? Icons.close_rounded
                                           : Icons.check_rounded,
                                       color: widget.isFailed
-                                          ? const Color(0xFFEF4444) // red-500
+                                          ? const Color(0xFFF43F5E) // rose-500
                                           : const Color(0xFF10B981), // emerald-500
                                       size: 16.r,
                                     ),

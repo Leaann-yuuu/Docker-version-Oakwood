@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Custom calendar picker matching the app's dark violet design.
+/// Custom calendar picker styled with Oakwood Emerald dark forest tones.
 /// Shows a modal with fade+scale animation. Returns a [DateTime] or null.
 Future<DateTime?> showCustomCalendarPicker({
   required BuildContext context,
@@ -44,9 +44,9 @@ class _CalendarDialog extends StatelessWidget {
           width: MediaQuery.of(context).size.width * 0.92,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1640),
+            color: const Color(0xFF0B120E),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF4C3A9E), width: 1.5),
+            border: Border.all(color: const Color(0x5210B981), width: 1.5),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.5),
@@ -158,7 +158,7 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF8B82C4),
+                  color: Color(0xFF6EE7B7),
                   letterSpacing: 0.5,
                 ),
               ),
@@ -172,7 +172,7 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
         _buildDaysGrid(now),
 
         const SizedBox(height: 12),
-        const Divider(color: Color(0xFF2D2860), height: 1),
+        const Divider(color: Color(0xFF1B2D23), height: 1),
         const SizedBox(height: 10),
 
         // ── Footer: Clear + Today ───────────────────────────────────────────
@@ -185,7 +185,7 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
               child: const Text(
                 'Clear',
                 style: TextStyle(
-                  color: Color(0xFFDDD6FE),
+                  color: Color(0xFFA7F3D0),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -197,7 +197,7 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
               child: const Text(
                 'Today',
                 style: TextStyle(
-                  color: Color(0xFF7C3AED),
+                  color: Color(0xFF34D399),
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
@@ -233,7 +233,7 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
                       '$fillerDay',
                       style: const TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF3D3870),
+                        color: Color(0xFF334E40),
                       ),
                     ),
                   ),
@@ -263,13 +263,13 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
                       height: 36,
                       decoration: isSelected
                           ? BoxDecoration(
-                              color: const Color(0xFF6D28D9),
+                              color: const Color(0xFF059669),
                               borderRadius: BorderRadius.circular(8),
                             )
                           : isToday
                               ? BoxDecoration(
                                   border: Border.all(
-                                    color: const Color(0xFF7C3AED),
+                                    color: const Color(0xFF10B981),
                                     width: 1.5,
                                   ),
                                   borderRadius: BorderRadius.circular(8),
@@ -286,8 +286,8 @@ class _CalendarWidgetState extends State<_CalendarWidget> {
                             color: isSelected
                                 ? Colors.white
                                 : isToday
-                                    ? const Color(0xFFC4B5FD)
-                                    : const Color(0xFFDDD6FE),
+                                    ? const Color(0xFF34D399)
+                                    : const Color(0xFFD1FAE5),
                           ),
                         ),
                       ),
@@ -323,21 +323,20 @@ class _DropdownPill<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF211D52),
+        color: const Color(0xFF121C16),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF3D3870)),
+        border: Border.all(color: const Color(0xFF1B2D23)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isDense: true,
-          dropdownColor: const Color(0xFF211D52),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF8B82C4), size: 18),
+          dropdownColor: const Color(0xFF121C16),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF6EE7B7), size: 18),
           style: const TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
             color: Colors.white,
-            fontFamily: 'Inter',
           ),
           items: items.map((item) => DropdownMenuItem<T>(
             value: item,
@@ -365,11 +364,11 @@ class _NavButton extends StatelessWidget {
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: const Color(0xFF211D52),
+          color: const Color(0xFF121C16),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF3D3870)),
+          border: Border.all(color: const Color(0xFF1B2D23)),
         ),
-        child: Icon(icon, size: 18, color: const Color(0xFFDDD6FE)),
+        child: Icon(icon, size: 18, color: const Color(0xFFD1FAE5)),
       ),
     );
   }

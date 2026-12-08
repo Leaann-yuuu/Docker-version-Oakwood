@@ -374,7 +374,7 @@ export default function ResidentVisitorsPage() {
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         item.requested_by === "resident"
-                          ? "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                           : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
                       }`}
                     >

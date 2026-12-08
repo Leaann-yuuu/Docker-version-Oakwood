@@ -37,6 +37,7 @@ class VisitorRequestModel {
   final String? notes;
   final String? guardRemarks;
   final String createdAt;
+  final String? qrCodePayload;
   final VisitorModel? visitor;
   final Map<String, dynamic>? guard;
 
@@ -53,6 +54,7 @@ class VisitorRequestModel {
     this.notes,
     this.guardRemarks,
     required this.createdAt,
+    this.qrCodePayload,
     this.visitor,
     this.guard,
   });
@@ -71,6 +73,7 @@ class VisitorRequestModel {
       notes: json['notes'] as String?,
       guardRemarks: json['guard_remarks'] as String?,
       createdAt: json['created_at'] as String? ?? '',
+      qrCodePayload: json['qr_code_payload'] as String?,
       visitor: json['visitor'] != null
           ? VisitorModel.fromJson(json['visitor'] as Map<String, dynamic>)
           : null,
@@ -113,6 +116,7 @@ class VisitorRequestModel {
       notes: notes,
       guardRemarks: guardRemarks,
       createdAt: createdAt,
+      qrCodePayload: qrCodePayload,
       visitor: visitor,
       guard: guard,
     );

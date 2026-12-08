@@ -9,8 +9,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/router/app_router.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/plate_input_formatter.dart';
 import '../../core/utils/toast_helper.dart';
+import '../../core/utils/username_suggestion.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth/auth_page_layout.dart';
 import '../../widgets/auth/underline_input_field.dart';
@@ -33,6 +35,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   final _middleNameCtrl = TextEditingController();
   final _lastNameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _usernameCtrl = TextEditingController();
   final _birthDateCtrl = TextEditingController();
   final _contactCtrl = TextEditingController();
   final _plateNumberCtrl = TextEditingController();
@@ -48,6 +51,41 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     'Bicycle / E-Bike',
     'Other',
   ];
+
+  static const List<Map<String, String>> _termsSections = [
+    {
+      'title': '1. Mandatory Identity Verification',
+      'body':
+          'For the safety and security of Oakwood Subdivision, every resident account requires a clear, valid government-issued or subdivision ID before administrator approval.',
+    },
+    {
+      'title': '2. Data Privacy & Security Use',
+      'body':
+          'Your personal details, Valid ID, and any submitted vehicle documents are collected solely for residency verification, HOA records, and subdivision gate security monitoring.',
+    },
+    {
+      'title': '3. Optional Vehicle Registration',
+      'body':
+          'Registering a vehicle is optional during account creation. You may skip vehicle details now and add a car with your OR/CR document later once your account is approved.',
+    },
+    {
+      'title': '4. Gate Access & Anti-Passback Rules',
+      'body':
+          'Registered vehicles and visitor passes follow automated plate recognition, entry/exit logging, and anti-passback rules enforced at the Oakwood Guardhouse.',
+    },
+    {
+      'title': '5. Account & Visitor Responsibility',
+      'body':
+          'Residents are responsible for keeping login credentials private and ensuring accurate information for all visitors and vehicles registered under their account.',
+    },
+  ];
+
+  // Step 1: Terms & Agreement gate shown before the registration form
+  bool _termsChecked = false;
+  bool _termsAccepted = false;
+
+  // Optional car registration toggle (residents can skip adding a car)
+  bool _includeVehicle = false;
 
   String? _selectedVehicleType;
   String? _orCrImagePath;
@@ -82,6 +120,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     _middleNameCtrl.dispose();
     _lastNameCtrl.dispose();
     _emailCtrl.dispose();
+    _usernameCtrl.dispose();
     _birthDateCtrl.dispose();
     _contactCtrl.dispose();
     _plateNumberCtrl.dispose();
@@ -95,7 +134,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   }) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: const Color(0xFF1E1B4B),
+      backgroundColor: const Color(0xFF0B120E),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
@@ -128,10 +167,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 leading: Container(
                   padding: EdgeInsets.all(8.r),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF7C3AED).withAlpha(50),
+                    color: const Color(0xFF059669).withAlpha(50),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
-                  child: Icon(Icons.camera_alt_rounded, color: const Color(0xFFC4B5FD), size: 20.r),
+                  child: Icon(Icons.camera_alt_rounded, color: const Color(0xFF6EE7B7), size: 20.r),
                 ),
                 title: Text('Take a Photo', style: TextStyle(color: Colors.white, fontSize: 14.sp)),
                 onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
@@ -141,10 +180,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 leading: Container(
                   padding: EdgeInsets.all(8.r),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF7C3AED).withAlpha(50),
+                    color: const Color(0xFF059669).withAlpha(50),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
-                  child: Icon(Icons.photo_library_rounded, color: const Color(0xFFC4B5FD), size: 20.r),
+                  child: Icon(Icons.photo_library_rounded, color: const Color(0xFF6EE7B7), size: 20.r),
                 ),
                 title: Text('Choose from Gallery', style: TextStyle(color: Colors.white, fontSize: 14.sp)),
                 onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
@@ -173,72 +212,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     }
   }
 
-  Future<void> _pickVerificationImagesFlow({String? targetSlot}) async {
-    // Determine which file to pick first
-    final bool pickValidIdFirst = targetSlot == 'valid_id' ||
-        (targetSlot == null && (_validIdImagePath == null || _validIdImagePath!.isEmpty));
+  Future<void> _pickValidIdImage() async {
+    final validIdPath = await _promptImagePicker(
+      title: 'Upload Valid ID (Required)',
+      description: 'Take a photo or choose a clear image of your Government or Subdivision Valid ID.',
+    );
+    if (validIdPath == null || !mounted) return;
 
-    if (pickValidIdFirst) {
-      final validIdPath = await _promptImagePicker(
-        title: 'Step 1 of 2: Upload Valid ID',
-        description: 'Take a photo or upload your Government / Subdivision Valid ID.',
-      );
-      if (validIdPath == null || !mounted) return;
+    setState(() {
+      _validIdImagePath = validIdPath;
+      _fieldErrors.remove('valid_id_image');
+    });
+  }
 
-      setState(() {
-        _validIdImagePath = validIdPath;
-        _fieldErrors.remove('valid_id_image');
-        _fieldErrors.remove('or_cr_image');
-      });
+  Future<void> _pickOrCrImage() async {
+    final orCrPath = await _promptImagePicker(
+      title: 'Upload Vehicle OR/CR',
+      description: 'Take a photo or choose a clear image of your Vehicle OR/CR document.',
+    );
+    if (orCrPath == null || !mounted) return;
 
-      // Automatically follow up to upload the 2nd file (OR/CR) if not uploaded yet
-      if (_orCrImagePath == null || _orCrImagePath!.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        if (!mounted) return;
-        final orCrPath = await _promptImagePicker(
-          title: 'Step 2 of 2: Upload Vehicle OR/CR',
-          description: 'Now take a photo or upload your Vehicle OR/CR document.',
-        );
-        if (orCrPath != null && mounted) {
-          setState(() {
-            _orCrImagePath = orCrPath;
-            _fieldErrors.remove('or_cr_image');
-            _fieldErrors.remove('valid_id_image');
-          });
-        }
-      }
-    } else {
-      final orCrPath = await _promptImagePicker(
-        title: (_validIdImagePath == null || _validIdImagePath!.isEmpty)
-            ? 'Step 1 of 2: Upload Vehicle OR/CR'
-            : 'Step 2 of 2: Upload Vehicle OR/CR',
-        description: 'Take a photo or upload your Vehicle OR/CR document.',
-      );
-      if (orCrPath == null || !mounted) return;
-
-      setState(() {
-        _orCrImagePath = orCrPath;
-        _fieldErrors.remove('or_cr_image');
-        _fieldErrors.remove('valid_id_image');
-      });
-
-      // Automatically follow up to upload Valid ID if not uploaded yet
-      if (_validIdImagePath == null || _validIdImagePath!.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        if (!mounted) return;
-        final validIdPath = await _promptImagePicker(
-          title: 'Step 2 of 2: Upload Valid ID',
-          description: 'Now take a photo or upload your Government / Subdivision Valid ID.',
-        );
-        if (validIdPath != null && mounted) {
-          setState(() {
-            _validIdImagePath = validIdPath;
-            _fieldErrors.remove('valid_id_image');
-            _fieldErrors.remove('or_cr_image');
-          });
-        }
-      }
-    }
+    setState(() {
+      _orCrImagePath = orCrPath;
+      _fieldErrors.remove('or_cr_image');
+    });
   }
 
   Future<void> _selectBirthDate() async {
@@ -256,6 +253,78 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     }
   }
 
+  void _showTermsDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0B120E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18.r),
+          side: BorderSide(color: const Color(0xFF34D399).withAlpha(80)),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.verified_user_outlined, color: const Color(0xFF34D399), size: 20.r),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                'Terms & Agreement',
+                style: TextStyle(color: Colors.white, fontSize: 16.sp, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: _termsSections
+                  .map(
+                    (item) => Padding(
+                      padding: EdgeInsets.only(bottom: 12.h),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title']!,
+                            style: TextStyle(
+                              fontSize: 12.5.sp,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF6EE7B7),
+                            ),
+                          ),
+                          SizedBox(height: 3.h),
+                          Text(
+                            item['body']!,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: Colors.white70,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Close',
+              style: TextStyle(color: const Color(0xFF6EE7B7), fontSize: 13.sp),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _onFormSubmitPressed() async {
     setState(() {
       _fieldErrors.clear();
@@ -267,17 +336,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     final hasValidId = _validIdImagePath != null && _validIdImagePath!.isNotEmpty;
     final hasOrCr = _orCrImagePath != null && _orCrImagePath!.isNotEmpty;
 
-    if (!hasValidId && !hasOrCr) {
-      _fieldErrors['or_cr_image'] = 'Please upload your Valid ID and Vehicle OR/CR';
+    if (!_termsAccepted) {
+      ToastHelper.showError(context, 'Please accept the Terms & Agreement before registering.');
+      setState(() => _termsAccepted = false);
+      return;
+    }
+
+    if (!hasValidId) {
+      _fieldErrors['valid_id_image'] = 'Please upload your Valid ID for security verification';
       hasCustomErrors = true;
-      setState(() {});
-    } else if (!hasValidId) {
-      _fieldErrors['valid_id_image'] = 'Please upload the next file: Valid ID';
+    }
+
+    if (_includeVehicle && !hasOrCr) {
+      _fieldErrors['or_cr_image'] = 'Please upload your Vehicle OR/CR document';
       hasCustomErrors = true;
-      setState(() {});
-    } else if (!hasOrCr) {
-      _fieldErrors['or_cr_image'] = 'Please upload the next file: Vehicle OR/CR';
-      hasCustomErrors = true;
+    }
+
+    if (hasCustomErrors) {
       setState(() {});
     }
 
@@ -293,11 +368,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
       final authService = ref.read(authServiceProvider);
       final email = _emailCtrl.text.trim();
 
-      final effectiveVehicleType = _selectedVehicleType == 'Other'
-          ? (_otherVehicleTypeCtrl.text.trim().isNotEmpty
-              ? _otherVehicleTypeCtrl.text.trim()
-              : 'Other')
-          : _selectedVehicleType;
+      final effectiveVehicleType = _includeVehicle
+          ? (_selectedVehicleType == 'Other'
+              ? (_otherVehicleTypeCtrl.text.trim().isNotEmpty
+                  ? _otherVehicleTypeCtrl.text.trim()
+                  : 'Other')
+              : _selectedVehicleType)
+          : null;
 
       final payload = <String, dynamic>{
         'first_name': _firstNameCtrl.text.trim(),
@@ -307,25 +384,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
         'gender': _selectedGenderId,
         'birth_date': _birthDateCtrl.text,
         'email': email,
+        if (_usernameCtrl.text.trim().isNotEmpty)
+          'username': _usernameCtrl.text.trim().toLowerCase(),
         'contact_number': _contactCtrl.text.trim(),
         'role': 'resident',
-        'vehicle_type': effectiveVehicleType,
-        'car_model': effectiveVehicleType,
-        'plate_number': _plateNumberCtrl.text.trim().toUpperCase(),
+        'registration_source': 'mobile',
+        'accepted_terms': '1',
+        if (_includeVehicle && effectiveVehicleType != null) ...{
+          'vehicle_type': effectiveVehicleType,
+          'car_model': effectiveVehicleType,
+          'plate_number': _plateNumberCtrl.text.trim().toUpperCase(),
+        },
       };
 
       await authService.registerResident(
         payload,
-        orCrImagePath: _orCrImagePath,
+        orCrImagePath: _includeVehicle ? _orCrImagePath : null,
         validIdImagePath: _validIdImagePath,
       );
 
       if (mounted) {
-        // Show Success Modal matching Client works!
         await SuccessModal.show(
           context,
           title: 'Registration complete!',
-          message: 'Please wait for a moment while the admin accepts your registration to receive your credentials.',
+          message:
+              'Please wait for a moment while the admin reviews your Valid ID and approves your account to receive your credentials.',
           autoDismissDuration: const Duration(seconds: 3),
         );
         if (mounted) {
@@ -361,6 +444,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             firstMsg ??= val.toString();
           }
         });
+        if (mounted) setState(() {});
         if (mounted && firstMsg != null) {
           ToastHelper.showError(context, firstMsg!);
         }
@@ -375,6 +459,246 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!_termsAccepted) {
+      return _buildTermsGateScreen();
+    }
+    return _buildRegistrationForm();
+  }
+
+  Widget _buildTermsGateScreen() {
+    return AuthPageLayout(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Image.asset(
+              'assets/images/oakwood-logo.png',
+              height: 54.h,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+          SizedBox(height: 16.h),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Terms & Agreement',
+                      style: TextStyle(
+                        fontSize: 22.sp,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    SizedBox(height: 6.h),
+                    Text(
+                      'Please read and agree before creating your Oakwood Resident account.',
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: const Color(0xCCD1FAE5),
+                        height: 1.4,
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    AnimatedBuilder(
+                      animation: _barAnim,
+                      builder: (context, child) {
+                        return Container(
+                          height: 3.h,
+                          width: 140.w * _barAnim.value,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF34D399), Color(0xFF059669)],
+                            ),
+                            borderRadius: BorderRadius.circular(2.r),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.of(context).pushReplacementNamed(AppRouter.login),
+                child: Container(
+                  padding: EdgeInsets.all(6.r),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withAlpha(20),
+                    border: Border.all(color: Colors.white.withAlpha(30)),
+                  ),
+                  child: Icon(
+                    Icons.close,
+                    color: Colors.white70,
+                    size: 16.r,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 18.h),
+
+          // Scrollable Terms Container
+          Container(
+            constraints: BoxConstraints(maxHeight: 290.h),
+            padding: EdgeInsets.all(14.r),
+            decoration: BoxDecoration(
+              color: Colors.black.withAlpha(75),
+              borderRadius: BorderRadius.circular(14.r),
+              border: Border.all(color: const Color(0xFF34D399).withAlpha(65)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _termsSections
+                    .map(
+                      (section) => Padding(
+                        padding: EdgeInsets.only(bottom: 12.h),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              section['title']!,
+                              style: TextStyle(
+                                fontSize: 12.5.sp,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF6EE7B7),
+                              ),
+                            ),
+                            SizedBox(height: 3.h),
+                            Text(
+                              section['body']!,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: Colors.white.withAlpha(220),
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
+          SizedBox(height: 16.h),
+
+          // Agreement Checkbox
+          GestureDetector(
+            onTap: () => setState(() => _termsChecked = !_termsChecked),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: _termsChecked
+                    ? const Color(0xFF059669).withAlpha(45)
+                    : Colors.white.withAlpha(12),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(
+                  color: _termsChecked
+                      ? const Color(0xFF34D399).withAlpha(160)
+                      : Colors.white24,
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 22.r,
+                    height: 22.r,
+                    child: Checkbox(
+                      value: _termsChecked,
+                      onChanged: (v) => setState(() => _termsChecked = v ?? false),
+                      activeColor: const Color(0xFF059669),
+                      checkColor: Colors.white,
+                      side: const BorderSide(color: Colors.white60, width: 1.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5.r),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Text(
+                      'I have read and agree to the Oakwood Subdivision Terms & Agreement, Valid ID security check, and Data Privacy Policy.',
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: Colors.white.withAlpha(235),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: 20.h),
+
+          // Accept & Continue Button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _termsChecked
+                  ? () => setState(() => _termsAccepted = true)
+                  : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF059669),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.white24,
+                disabledForegroundColor: Colors.white54,
+                elevation: 8,
+                shadowColor: const Color(0x66064E3B),
+                padding: EdgeInsets.symmetric(vertical: 14.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30.r),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'ACCEPT & CONTINUE',
+                    style: TextStyle(
+                      fontSize: 13.5.sp,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  SizedBox(width: 6.w),
+                  Icon(Icons.arrow_forward_rounded, size: 17.r),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: 14.h),
+
+          Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pushReplacementNamed(AppRouter.login),
+              child: Text(
+                'Decline & Return to Sign In',
+                style: TextStyle(
+                  fontSize: 12.5.sp,
+                  color: Colors.white70,
+                  decoration: TextDecoration.underline,
+                  decorationColor: Colors.white54,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegistrationForm() {
     return AuthPageLayout(
       child: Form(
         key: _formKey,
@@ -403,7 +727,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Admission Registration',
+                        'Resident Registration',
                         style: TextStyle(
                           fontSize: 22.sp,
                           fontWeight: FontWeight.w400,
@@ -420,7 +744,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                             width: 140.w * _barAnim.value,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFFA78BFA), Color(0xFF7C3AED)],
+                                colors: [Color(0xFF34D399), Color(0xFF059669)],
                               ),
                               borderRadius: BorderRadius.circular(2.r),
                             ),
@@ -450,7 +774,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             ),
             SizedBox(height: 24.h),
 
-            // ── Form Inputs ───────────────────────────────────────────────
+            // ── Personal Form Inputs ──────────────────────────────────────
             UnderlineInputField(
               label: 'First Name',
               hint: 'e.g. Juan',
@@ -458,6 +782,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               required: true,
               trailingIcon: Icons.person_outline,
               errorText: _fieldErrors['first_name'],
+              onChanged: (_) => setState(() {}),
               validator: (v) => v == null || v.trim().isEmpty ? 'First name is required' : null,
             ),
 
@@ -468,6 +793,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               required: true,
               trailingIcon: Icons.person_outline,
               errorText: _fieldErrors['last_name'],
+              onChanged: (_) => setState(() {}),
               validator: (v) => v == null || v.trim().isEmpty ? 'Last name is required' : null,
             ),
 
@@ -480,8 +806,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             ),
 
             UnderlineInputField(
-              label: 'Date of Birth (DD/MM/YYYY)',
-              hint: 'mm/dd/yyyy',
+              label: 'Date of Birth (YYYY-MM-DD)',
+              hint: 'Select date',
               controller: _birthDateCtrl,
               readOnly: true,
               required: true,
@@ -503,6 +829,77 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 if (v == null || v.trim().isEmpty) return 'Email is required';
                 if (!v.contains('@')) return 'Enter a valid email';
                 return null;
+              },
+            ),
+
+            Builder(
+              builder: (_) {
+                final suggested = UsernameSuggestion.suggest(
+                  _firstNameCtrl.text,
+                  _lastNameCtrl.text,
+                );
+                final custom = _usernameCtrl.text.trim();
+                final preview = custom.isNotEmpty ? custom : suggested;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    UnderlineInputField(
+                      label: 'Preferred Username (Optional)',
+                      hint: suggested.isNotEmpty ? suggested : 'e.g. juan.santos',
+                      controller: _usernameCtrl,
+                      maxLength: 50,
+                      inputFormatters: [UsernameInputFormatter()],
+                      trailingIcon: Icons.alternate_email_rounded,
+                      errorText: _fieldErrors['username'],
+                      onChanged: (_) => setState(() {
+                        _fieldErrors.remove('username');
+                      }),
+                      validator: UsernameSuggestion.validateOptional,
+                    ),
+                    if (preview.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 16.h),
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6.w,
+                          runSpacing: 4.h,
+                          children: [
+                            Text(
+                              custom.isNotEmpty
+                                  ? 'Using custom username:'
+                                  : 'Auto-username preview:',
+                              style: TextStyle(
+                                fontSize: 11.5.sp,
+                                color: const Color(0xCCD1FAE5),
+                              ),
+                            ),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8.w,
+                                vertical: 3.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF059669).withAlpha(55),
+                                borderRadius: BorderRadius.circular(6.r),
+                                border: Border.all(
+                                  color: const Color(0xFF34D399).withAlpha(110),
+                                ),
+                              ),
+                              child: Text(
+                                preview,
+                                style: AppTypography.mono(
+                                  fontSize: 11.5.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFA7F3D0),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
               },
             ),
 
@@ -542,7 +939,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xCCDDD6FE),
+                        color: const Color(0xCCD1FAE5),
                         fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
                       ),
                       children: const [
@@ -557,16 +954,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     ),
                   ),
                   SizedBox(height: 6.h),
-                  Row(
+                  Wrap(
+                    spacing: 16.w,
+                    runSpacing: 8.h,
                     children: [
                       _buildRadioOption('Male', 1, _selectedGenderId, (val) {
                         setState(() => _selectedGenderId = val);
                       }),
-                      SizedBox(width: 16.w),
                       _buildRadioOption('Female', 2, _selectedGenderId, (val) {
                         setState(() => _selectedGenderId = val);
                       }),
-                      SizedBox(width: 16.w),
                       _buildRadioOption('Prefer Not to Say', 3, _selectedGenderId, (val) {
                         setState(() => _selectedGenderId = val);
                       }),
@@ -576,174 +973,310 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               ),
             ),
 
-            // ── Vehicle Type Dropdown ─────────────────────────────────────
-            Padding(
-              padding: EdgeInsets.only(bottom: _selectedVehicleType == 'Other' ? 8.h : 18.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // ── Mandatory Valid ID Upload (Always Required for Security) ──
+            _buildSingleDocumentCard(
+              label: 'Valid ID Verification (Required for Security)',
+              subtitle: 'Government-issued or Subdivision ID to verify your identity',
+              slotTitle: 'Valid ID',
+              imagePath: _validIdImagePath,
+              required: true,
+              errorText: _fieldErrors['valid_id_image'],
+              onPick: _pickValidIdImage,
+              onRemove: () => setState(() => _validIdImagePath = null),
+            ),
+
+            // ── Optional Vehicle Toggle Card ──────────────────────────────
+            Container(
+              margin: EdgeInsets.only(bottom: 18.h),
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: _includeVehicle
+                    ? const Color(0xFF059669).withAlpha(40)
+                    : Colors.white.withAlpha(12),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(
+                  color: _includeVehicle
+                      ? const Color(0xFF34D399).withAlpha(140)
+                      : Colors.white24,
+                ),
+              ),
+              child: Row(
                 children: [
-                  RichText(
-                    text: TextSpan(
-                      text: 'Vehicle Type',
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xCCDDD6FE),
-                        fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-                      ),
-                      children: const [
-                        TextSpan(
-                          text: ' *',
+                  Container(
+                    padding: EdgeInsets.all(8.r),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF059669).withAlpha(55),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      Icons.directions_car_outlined,
+                      color: const Color(0xFF6EE7B7),
+                      size: 20.r,
+                    ),
+                  ),
+                  SizedBox(width: 12.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Register a Vehicle (Optional)',
                           style: TextStyle(
-                            color: Color(0xFFF87171),
-                            fontWeight: FontWeight.bold,
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          _includeVehicle
+                              ? 'Enter your vehicle details & OR/CR below'
+                              : 'Skipped — you can add a car anytime after approval',
+                          style: TextStyle(
+                            fontSize: 11.sp,
+                            color: const Color(0xCCD1FAE5),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  SizedBox(height: 2.h),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedVehicleType,
-                    dropdownColor: const Color(0xFF23153C),
-                    icon: const Icon(
-                      Icons.arrow_drop_down,
-                      color: Color(0xE6DDD6FE),
-                    ),
-                    iconEnabledColor: const Color(0xE6DDD6FE),
-                    iconDisabledColor: const Color(0x66DDD6FE),
-                    hint: Text(
-                      'Select vehicle type',
-                      style: TextStyle(
-                        color: const Color(0xE6DDD6FE),
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14.5.sp,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: false,
-                      fillColor: Colors.transparent,
-                      contentPadding: EdgeInsets.only(bottom: 8.h, top: 4.h),
-                      hintText: 'Select vehicle type',
-                      hintStyle: TextStyle(
-                        color: const Color(0xE6DDD6FE),
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      errorText: _fieldErrors['vehicle_type'],
-                      errorStyle: TextStyle(
-                        color: const Color(0xFFF87171),
-                        fontSize: 12.sp,
-                      ),
-                      enabledBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0x33FFFFFF), width: 1.5),
-                      ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFFA78BFA), width: 2.0),
-                      ),
-                      errorBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFFF87171), width: 1.5),
-                      ),
-                      focusedErrorBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFFF87171), width: 2.0),
-                      ),
-                    ),
-                    items: _vehicleTypes
-                        .map(
-                          (type) => DropdownMenuItem<String>(
-                            value: type,
-                            child: Text(
-                              type,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
+                  Switch(
+                    value: _includeVehicle,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: const Color(0xFF059669),
+                    inactiveThumbColor: Colors.white70,
+                    inactiveTrackColor: Colors.white24,
+                    onChanged: (val) {
                       setState(() {
-                        _selectedVehicleType = value;
-                        _fieldErrors.remove('vehicle_type');
+                        _includeVehicle = val;
+                        if (!val) {
+                          _fieldErrors.remove('vehicle_type');
+                          _fieldErrors.remove('other_vehicle_type');
+                          _fieldErrors.remove('plate_number');
+                          _fieldErrors.remove('or_cr_image');
+                        }
                       });
                     },
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Vehicle type is required' : null,
                   ),
                 ],
               ),
             ),
 
-            // ── Specify Other Vehicle Type if "Other" is chosen ───────────
-            if (_selectedVehicleType == 'Other')
+            // ── Optional Vehicle Details (Shown only when toggled ON) ─────
+            if (_includeVehicle) ...[
+              Padding(
+                padding: EdgeInsets.only(bottom: _selectedVehicleType == 'Other' ? 8.h : 18.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RichText(
+                      text: TextSpan(
+                        text: 'Vehicle Type',
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xCCD1FAE5),
+                          fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+                        ),
+                        children: const [
+                          TextSpan(
+                            text: ' *',
+                            style: TextStyle(
+                              color: Color(0xFFF87171),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedVehicleType,
+                      dropdownColor: const Color(0xFF0B120E),
+                      icon: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Color(0xE6D1FAE5),
+                      ),
+                      iconEnabledColor: const Color(0xE6D1FAE5),
+                      iconDisabledColor: const Color(0x66D1FAE5),
+                      hint: Text(
+                        'Select vehicle type',
+                        style: TextStyle(
+                          color: const Color(0xE6D1FAE5),
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14.5.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        fillColor: Colors.transparent,
+                        contentPadding: EdgeInsets.only(bottom: 8.h, top: 4.h),
+                        hintText: 'Select vehicle type',
+                        hintStyle: TextStyle(
+                          color: const Color(0xE6D1FAE5),
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w400,
+                        ),
+                        errorText: _fieldErrors['vehicle_type'],
+                        errorStyle: TextStyle(
+                          color: const Color(0xFFFB7185),
+                          fontSize: 12.sp,
+                        ),
+                        enabledBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Color(0x33FFFFFF), width: 1.5),
+                        ),
+                        focusedBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFF34D399), width: 2.0),
+                        ),
+                        errorBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFB7185), width: 1.5),
+                        ),
+                        focusedErrorBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFB7185), width: 2.0),
+                        ),
+                      ),
+                      items: _vehicleTypes
+                          .map(
+                            (type) => DropdownMenuItem<String>(
+                              value: type,
+                              child: Text(
+                                type,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedVehicleType = value;
+                          _fieldErrors.remove('vehicle_type');
+                        });
+                      },
+                      validator: (v) {
+                        if (_includeVehicle && (v == null || v.isEmpty)) {
+                          return 'Vehicle type is required';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              if (_selectedVehicleType == 'Other')
+                UnderlineInputField(
+                  label: 'Specify Vehicle / Car Model',
+                  hint: 'e.g. Electric Scooter, Golf Cart, Tricycle, etc.',
+                  controller: _otherVehicleTypeCtrl,
+                  required: true,
+                  trailingIcon: Icons.edit_note_rounded,
+                  errorText: _fieldErrors['other_vehicle_type'],
+                  validator: (v) {
+                    if (_includeVehicle &&
+                        _selectedVehicleType == 'Other' &&
+                        (v == null || v.trim().isEmpty)) {
+                      return 'Please specify your vehicle type or model';
+                    }
+                    return null;
+                  },
+                ),
+
               UnderlineInputField(
-                label: 'Specify Vehicle / Car Model',
-                hint: 'e.g. Electric Scooter, Golf Cart, Tricycle, etc.',
-                controller: _otherVehicleTypeCtrl,
+                label: 'Plate Number',
+                hint: 'e.g. ABC1234',
                 required: true,
-                trailingIcon: Icons.edit_note_rounded,
-                errorText: _fieldErrors['other_vehicle_type'],
+                controller: _plateNumberCtrl,
+                trailingIcon: Icons.directions_car_outlined,
+                errorText: _fieldErrors['plate_number'],
+                inputFormatters: [PlateInputFormatter()],
                 validator: (v) {
-                  if (_selectedVehicleType == 'Other' && (v == null || v.trim().isEmpty)) {
-                    return 'Please specify your vehicle type or model';
+                  if (_includeVehicle && (v == null || v.trim().isEmpty)) {
+                    return 'Plate number is required';
                   }
                   return null;
                 },
               ),
 
-            // ── Plate Number ──────────────────────────────────────────────
-            UnderlineInputField(
-              label: 'Plate Number',
-              hint: 'e.g. ABC1234',
-              required: true,
-              controller: _plateNumberCtrl,
-              trailingIcon: Icons.directions_car_outlined,
-              errorText: _fieldErrors['plate_number'],
-              inputFormatters: [PlateInputFormatter()],
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Plate number is required';
-                }
-                return null;
-              },
-            ),
+              _buildSingleDocumentCard(
+                label: 'Vehicle OR/CR Document',
+                subtitle: 'Official Receipt & Certificate of Registration',
+                slotTitle: 'Vehicle OR/CR',
+                imagePath: _orCrImagePath,
+                required: true,
+                errorText: _fieldErrors['or_cr_image'],
+                onPick: _pickOrCrImage,
+                onRemove: () => setState(() => _orCrImagePath = null),
+              ),
+            ],
 
-            // ── Valid ID & OR/CR Document Upload (Sequential 2-File Upload) ──
-            _buildDocumentUploadField(
-              label: 'Valid ID & OR/CR Document (Resident & Vehicle Verification)',
-              errorText: _fieldErrors['or_cr_image'] ?? _fieldErrors['valid_id_image'],
+            // ── Accepted Terms Confirmation Bar ───────────────────────────
+            Container(
+              margin: EdgeInsets.only(bottom: 14.h),
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFF059669).withAlpha(35),
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(color: const Color(0xFF34D399).withAlpha(90)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_rounded, color: const Color(0xFF34D399), size: 16.r),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      'Terms & Agreement accepted',
+                      style: TextStyle(fontSize: 11.5.sp, color: const Color(0xFFD1FAE5)),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _showTermsDialog,
+                    child: Text(
+                      'View Terms',
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF6EE7B7),
+                        decoration: TextDecoration.underline,
+                        decorationColor: const Color(0xFF6EE7B7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             // ── Auto Credentials Helper Text ──────────────────────────────
             Text(
-              'Your username and password will be generated automatically and sent to the email address above.',
+              'Leave Preferred Username blank to auto-generate a memorable username from your name. Your password will be generated automatically and sent to the email address above once approved.',
               style: TextStyle(
                 fontSize: 12.sp,
-                color: const Color(0xA6DDD6FE),
+                color: const Color(0xA6D1FAE5),
                 height: 1.4,
               ),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 24.h),
+            SizedBox(height: 22.h),
 
-            // ── Submit Button (Purple Pill with Arrow) ───────────────────
+            // ── Submit Button ─────────────────────────────────────────────
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _onFormSubmitPressed,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED), // bg-violet-600
+                  backgroundColor: const Color(0xFF059669),
                   foregroundColor: Colors.white,
                   disabledBackgroundColor: Colors.white30,
                   elevation: 8,
-                  shadowColor: const Color(0x664C1D95),
+                  shadowColor: const Color(0x66064E3B),
                   padding: EdgeInsets.symmetric(vertical: 14.h),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30.r),
@@ -789,7 +1322,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     'Already have an account? ',
                     style: TextStyle(
                       fontSize: 13.sp,
-                      color: const Color(0xE6DDD6FE),
+                      color: const Color(0xE6D1FAE5),
                     ),
                   ),
                   GestureDetector(
@@ -801,9 +1334,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: const Color(0xFF6EE7B7),
                         decoration: TextDecoration.underline,
-                        decorationColor: Colors.white,
+                        decorationColor: const Color(0xFF6EE7B7),
                       ),
                     ),
                   ),
@@ -834,7 +1367,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: isSelected ? const Color(0xFFA78BFA) : Colors.white54,
+                color: isSelected ? const Color(0xFF10B981) : Colors.white54,
                 width: isSelected ? 5.r : 1.5.r,
               ),
               color: isSelected ? Colors.white : Colors.transparent,
@@ -853,14 +1386,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     );
   }
 
-  Widget _buildDocumentUploadField({
+  Widget _buildSingleDocumentCard({
     required String label,
+    required String subtitle,
+    required String slotTitle,
+    required String? imagePath,
+    required bool required,
     required String? errorText,
+    required VoidCallback onPick,
+    required VoidCallback onRemove,
   }) {
-    final hasValidId = _validIdImagePath != null && _validIdImagePath!.isNotEmpty;
-    final hasOrCr = _orCrImagePath != null && _orCrImagePath!.isNotEmpty;
-    final hasAnyImage = hasValidId || hasOrCr;
-    final hasBothImages = hasValidId && hasOrCr;
+    final isUploaded = imagePath != null && imagePath.isNotEmpty;
     final hasError = errorText != null && errorText.isNotEmpty;
 
     return Padding(
@@ -874,23 +1410,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               style: TextStyle(
                 fontSize: 12.5.sp,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xCCDDD6FE),
+                color: const Color(0xCCD1FAE5),
                 fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
               ),
-              children: const [
-                TextSpan(
-                  text: ' *',
-                  style: TextStyle(
-                    color: Color(0xFFF87171),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+              children: required
+                  ? const [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(
+                          color: Color(0xFFF87171),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ]
+                  : const [],
             ),
           ),
           SizedBox(height: 8.h),
           GestureDetector(
-            onTap: hasBothImages ? null : () => _pickVerificationImagesFlow(),
+            onTap: isUploaded ? null : onPick,
             child: Container(
               width: double.infinity,
               padding: EdgeInsets.all(12.r),
@@ -900,38 +1438,49 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 border: Border.all(
                   color: hasError
                       ? const Color(0xFFF87171)
-                      : hasBothImages
-                          ? const Color(0xFF10B981).withAlpha(160)
-                          : hasAnyImage
-                              ? const Color(0xFFA78BFA).withAlpha(180)
-                              : Colors.white24,
-                  width: hasError || hasAnyImage ? 1.4 : 1.0,
+                      : isUploaded
+                          ? const Color(0xFF10B981).withAlpha(170)
+                          : Colors.white24,
+                  width: hasError || isUploaded ? 1.4 : 1.0,
                 ),
               ),
-              child: !hasAnyImage
+              child: !isUploaded
                   ? Row(
                       children: [
                         Container(
                           padding: EdgeInsets.all(10.r),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF7C3AED).withAlpha(45),
+                            color: const Color(0xFF059669).withAlpha(55),
                             borderRadius: BorderRadius.circular(10.r),
                           ),
                           child: Icon(
-                            Icons.fact_check_outlined,
-                            color: const Color(0xFFA78BFA),
+                            Icons.badge_outlined,
+                            color: const Color(0xFF34D399),
                             size: 22.r,
                           ),
                         ),
                         SizedBox(width: 12.w),
                         Expanded(
-                          child: Text(
-                            'Tap to take a photo or upload image',
-                            style: TextStyle(
-                              fontSize: 13.sp,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tap to upload $slotTitle',
+                                style: TextStyle(
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 2.h),
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  fontSize: 11.sp,
+                                  color: Colors.white60,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         Icon(
@@ -941,31 +1490,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                         ),
                       ],
                     )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildDocumentSlotItem(
-                                slotTitle: '1. Valid ID',
-                                imagePath: _validIdImagePath,
-                                onPick: () => _pickVerificationImagesFlow(targetSlot: 'valid_id'),
-                                onRemove: () => setState(() => _validIdImagePath = null),
-                              ),
-                            ),
-                            SizedBox(width: 10.w),
-                            Expanded(
-                              child: _buildDocumentSlotItem(
-                                slotTitle: '2. Vehicle OR/CR',
-                                imagePath: _orCrImagePath,
-                                onPick: () => _pickVerificationImagesFlow(targetSlot: 'or_cr'),
-                                onRemove: () => setState(() => _orCrImagePath = null),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  : _buildDocumentSlotItem(
+                      slotTitle: slotTitle,
+                      imagePath: imagePath,
+                      onPick: onPick,
+                      onRemove: onRemove,
                     ),
             ),
           ),
@@ -986,59 +1515,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
 
   Widget _buildDocumentSlotItem({
     required String slotTitle,
-    required String? imagePath,
+    required String imagePath,
     required VoidCallback onPick,
     required VoidCallback onRemove,
   }) {
-    final isUploaded = imagePath != null && imagePath.isNotEmpty;
-
-    if (!isUploaded) {
-      return GestureDetector(
-        onTap: onPick,
-        child: Container(
-          height: 126.h,
-          padding: EdgeInsets.all(10.r),
-          decoration: BoxDecoration(
-            color: const Color(0xFF7C3AED).withAlpha(30),
-            borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(
-              color: const Color(0xFFA78BFA).withAlpha(140),
-              width: 1.2,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.add_a_photo_outlined,
-                color: const Color(0xFFC4B5FD),
-                size: 22.r,
-              ),
-              SizedBox(height: 6.h),
-              Text(
-                slotTitle,
-                style: TextStyle(
-                  fontSize: 11.5.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 2.h),
-              Text(
-                'Tap to upload next file',
-                style: TextStyle(
-                  fontSize: 10.sp,
-                  color: const Color(0xFFC4B5FD),
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Container(
       padding: EdgeInsets.all(6.r),
       decoration: BoxDecoration(
@@ -1056,7 +1536,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               ClipRRect(
                 borderRadius: BorderRadius.circular(7.r),
                 child: SizedBox(
-                  height: 82.h,
+                  height: 110.h,
                   width: double.infinity,
                   child: Image.file(
                     File(imagePath),
@@ -1065,37 +1545,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 ),
               ),
               Positioned(
-                top: 4.r,
-                right: 4.r,
+                top: 6.r,
+                right: 6.r,
                 child: Row(
                   children: [
                     GestureDetector(
                       onTap: onPick,
                       child: Container(
-                        padding: EdgeInsets.all(4.r),
+                        padding: EdgeInsets.all(5.r),
                         decoration: BoxDecoration(
                           color: Colors.black.withAlpha(170),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.edit_outlined,
-                          size: 13.r,
-                          color: const Color(0xFFC4B5FD),
+                          size: 14.r,
+                          color: const Color(0xFF6EE7B7),
                         ),
                       ),
                     ),
-                    SizedBox(width: 4.w),
+                    SizedBox(width: 6.w),
                     GestureDetector(
                       onTap: onRemove,
                       child: Container(
-                        padding: EdgeInsets.all(4.r),
+                        padding: EdgeInsets.all(5.r),
                         decoration: BoxDecoration(
                           color: Colors.black.withAlpha(170),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.close_rounded,
-                          size: 13.r,
+                          size: 14.r,
                           color: const Color(0xFFF87171),
                         ),
                       ),
@@ -1111,14 +1591,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               Icon(
                 Icons.check_circle_rounded,
                 color: const Color(0xFF10B981),
-                size: 13.r,
+                size: 14.r,
               ),
-              SizedBox(width: 4.w),
+              SizedBox(width: 5.w),
               Expanded(
                 child: Text(
-                  slotTitle,
+                  '$slotTitle attached',
                   style: TextStyle(
-                    fontSize: 11.sp,
+                    fontSize: 11.5.sp,
                     color: const Color(0xFF6EE7B7),
                     fontWeight: FontWeight.w600,
                   ),

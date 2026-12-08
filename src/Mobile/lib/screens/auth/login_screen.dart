@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/router/app_router.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/toast_helper.dart';
 import '../../models/auth/login_state.dart';
 import '../../providers/login_provider.dart';
@@ -113,11 +114,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   // ── Headline & Subtitle ───────────────────────────────────
                   Text(
                     'Welcome back!',
-                    style: TextStyle(
-                      fontSize: 24.sp,
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.serif(
+                      fontSize: 30.sp,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
-                      letterSpacing: -0.5,
+                      letterSpacing: -0.2,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -126,7 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     'Sign in to reach your gate dashboard and stay on top of access activity.',
                     style: TextStyle(
                       fontSize: 13.sp,
-                      color: const Color(0xE0DDD6FE), // text-violet-200/88
+                      color: const Color(0xE0D1FAE5), // emerald-100/88
                       height: 1.4,
                     ),
                     textAlign: TextAlign.center,
@@ -190,7 +191,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     _rememberMe = val ?? true;
                                   });
                                 },
-                                activeColor: const Color(0xFF8B5CF6),
+                                activeColor: const Color(0xFF059669),
                                 side: const BorderSide(
                                   color: Color(0x66FFFFFF),
                                   width: 1.5,
@@ -205,7 +206,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               'Remember me',
                               style: TextStyle(
                                 fontSize: 13.sp,
-                                color: const Color(0xF2EDE9FE),
+                                color: const Color(0xF2ECFDF5),
                               ),
                             ),
                           ],
@@ -220,7 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           style: TextStyle(
                             fontSize: 12.sp,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xF2DDD6FE),
+                            color: const Color(0xF2A7F3D0),
                           ),
                         ),
                       ),
@@ -228,15 +229,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                   SizedBox(height: 28.h),
 
-                  // ── Submit Button (White Pill) ───────────────────────────
+                  // ── Submit Button (Oakwood Emerald Pill) ─────────────────
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: isLoading ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0F172A), // slate-900
-                        disabledBackgroundColor: Colors.white60,
+                        backgroundColor: const Color(0xFF059669),
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0x99059669),
                         elevation: 8,
                         shadowColor: const Color(0x4D000000),
                         padding: EdgeInsets.symmetric(vertical: 14.h),
@@ -250,7 +251,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               width: 20.r,
                               child: const CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: Color(0xFF0F172A),
+                                color: Colors.white,
                               ),
                             )
                           : Text(
@@ -273,7 +274,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                         "Don't have an account? ",
                         style: TextStyle(
                           fontSize: 13.sp,
-                          color: const Color(0xE6DDD6FE), // violet-200/90
+                          color: const Color(0xE6D1FAE5), // emerald-100/90
                         ),
                       ),
                       GestureDetector(
@@ -285,9 +286,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           style: TextStyle(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: const Color(0xFF6EE7B7),
                             decoration: TextDecoration.underline,
-                            decorationColor: Colors.white,
+                            decorationColor: const Color(0xFF6EE7B7),
                           ),
                         ),
                       ),

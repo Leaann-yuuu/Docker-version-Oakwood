@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/plate_input_formatter.dart';
 import '../../core/utils/toast_helper.dart';
+import '../../models/announcement_model.dart';
 import '../../models/gate_log_model.dart';
 import '../../models/notification_model.dart';
 import '../../providers/auth_provider.dart';
@@ -418,13 +420,13 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF3B82F6),
+              primary: Color(0xFF10B981),
               onPrimary: Colors.white,
-              surface: Color(0xFF1E2330),
+              surface: Color(0xFF0B120E),
               onSurface: Colors.white,
             ),
             dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1E2330),
+              backgroundColor: Color(0xFF0B120E),
             ),
           ),
           child: child!,
@@ -464,13 +466,13 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF3B82F6),
+              primary: Color(0xFF10B981),
               onPrimary: Colors.white,
-              surface: Color(0xFF1E2330),
+              surface: Color(0xFF0B120E),
               onSurface: Colors.white,
             ),
             dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1E2330),
+              backgroundColor: Color(0xFF0B120E),
             ),
           ),
           child: child!,
@@ -506,13 +508,13 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF3B82F6),
+              primary: Color(0xFF10B981),
               onPrimary: Colors.white,
-              surface: Color(0xFF1E2330),
+              surface: Color(0xFF0B120E),
               onSurface: Colors.white,
             ),
             dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1E2330),
+              backgroundColor: Color(0xFF0B120E),
             ),
           ),
           child: child!,
@@ -539,13 +541,13 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF3B82F6),
+              primary: Color(0xFF10B981),
               onPrimary: Colors.white,
-              surface: Color(0xFF1E2330),
+              surface: Color(0xFF0B120E),
               onSurface: Colors.white,
             ),
             dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1E2330),
+              backgroundColor: Color(0xFF0B120E),
             ),
           ),
           child: child!,
@@ -784,6 +786,8 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
     final logsAsync = ref.watch(myGateLogsProvider);
     final notifsAsync = ref.watch(notificationsProvider);
     final requestsAsync = ref.watch(myUpdateRequestsProvider);
+    final announcementsAsync = ref.watch(announcementsProvider);
+    final announcements = announcementsAsync.value ?? const <AnnouncementModel>[];
 
     return Scaffold(
       body: authAsync.when(
@@ -946,6 +950,108 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 120.h),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
+                          if (announcements.isNotEmpty) ...[
+                            Container(
+                              margin: EdgeInsets.only(bottom: 14.h),
+                              padding: EdgeInsets.all(14.r),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(16.r),
+                                border: Border.all(
+                                  color: p.accent.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.campaign_rounded,
+                                          color: p.accent, size: 20.r),
+                                      SizedBox(width: 6.w),
+                                      Text(
+                                        'HOA Announcements',
+                                        style: TextStyle(
+                                          fontSize: 13.5.sp,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  SizedBox(height: 8.h),
+                                  ...announcements.take(3).map((ann) {
+                                    final Color tagColor =
+                                        ann.priority == 'urgent'
+                                            ? const Color(0xFFEF4444)
+                                            : (ann.priority == 'warning'
+                                                ? const Color(0xFFF59E0B)
+                                                : p.accent);
+                                    return Container(
+                                      width: double.infinity,
+                                      margin: EdgeInsets.only(bottom: 8.h),
+                                      padding: EdgeInsets.all(10.r),
+                                      decoration: BoxDecoration(
+                                        color: tagColor.withValues(alpha: 0.08),
+                                        borderRadius:
+                                            BorderRadius.circular(12.r),
+                                        border: Border.all(
+                                          color: tagColor.withValues(alpha: 0.25),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding: EdgeInsets.symmetric(
+                                                    horizontal: 7.w,
+                                                    vertical: 2.h),
+                                                decoration: BoxDecoration(
+                                                  color: tagColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          6.r),
+                                                ),
+                                                child: Text(
+                                                  ann.priority.toUpperCase(),
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 9.sp,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                              SizedBox(width: 6.w),
+                                              Expanded(
+                                                child: Text(
+                                                  ann.title,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5.sp,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 4.h),
+                                          Text(
+                                            ann.message,
+                                            style: TextStyle(
+                                              fontSize: 11.5.sp,
+                                              color: AppColors.textSecondary,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          ],
                           // ── 3 Summary Cards ──────────────────────────────
                           Row(
                             children: [
@@ -1771,9 +1877,8 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                                         if (item.plateNumber != null)
                                           Text(
                                             item.plateNumber!,
-                                            style: TextStyle(
+                                            style: AppTypography.mono(
                                               fontSize: 12.sp,
-                                              fontFamily: 'monospace',
                                               fontWeight: FontWeight.bold,
                                               color: Colors.white,
                                             ),
@@ -1857,16 +1962,16 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                                 Container(
                                   padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF7C3AED).withAlpha(40),
+                                    color: const Color(0xFF059669).withAlpha(45),
                                     borderRadius: BorderRadius.circular(12.r),
-                                    border: Border.all(color: const Color(0xFF7C3AED).withAlpha(100)),
+                                    border: Border.all(color: const Color(0xFF10B981).withAlpha(110)),
                                   ),
                                   child: Text(
                                     'Multi-Guest Ticket',
                                     style: TextStyle(
                                       fontSize: 10.sp,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFFC084FC),
+                                      color: const Color(0xFF6EE7B7),
                                     ),
                                   ),
                                 ),
@@ -1908,7 +2013,7 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                                             decoration: BoxDecoration(
                                               color: (isPrimary
                                                       ? const Color(0xFF3B82F6)
-                                                      : const Color(0xFF7C3AED))
+                                                      : const Color(0xFF10B981))
                                                   .withAlpha(40),
                                               shape: BoxShape.circle,
                                             ),
@@ -1919,7 +2024,7 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                                               size: 14.r,
                                               color: isPrimary
                                                   ? const Color(0xFF60A5FA)
-                                                  : const Color(0xFFC084FC),
+                                                  : const Color(0xFF34D399),
                                             ),
                                           ),
                                           SizedBox(width: 8.w),
@@ -2240,7 +2345,7 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                             child: ElevatedButton(
                               onPressed: _isSubmittingGuest ? null : _submitGuestAccess,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF7C3AED),
+                                backgroundColor: const Color(0xFF059669),
                                 foregroundColor: Colors.white,
                                 padding: EdgeInsets.symmetric(vertical: 13.h),
                                 shape: RoundedRectangleBorder(

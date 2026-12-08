@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\GateController;
 use App\Http\Controllers\Api\GateLogController;
 use App\Http\Controllers\Api\GenderController;
@@ -60,9 +62,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::controller(ResidentController::class)->prefix('/resident')->group(function () {
             Route::get('/loadResidents', 'loadResidents');
-            Route::post('/storeResident', 'storeResident');
-            Route::put('/updateResident/{resident}', 'updateResident');
-            Route::delete('/destroyResident/{resident}', 'destroyResident');
+            Route::post('/storeResident', 'storeResident')->middleware('role:admin');
+            Route::put('/updateResident/{resident}', 'updateResident')->middleware('role:admin');
+            Route::delete('/destroyResident/{resident}', 'destroyResident')->middleware('role:admin');
+            Route::put('/{resident}/toggle-status', 'toggleStatus')->middleware('role:admin');
+            Route::post('/{resident}/vehicle', 'adminAddVehicle')->middleware('role:admin');
+            Route::put('/{resident}/vehicle/{vehicle}/status', 'adminUpdateVehicleStatus')->middleware('role:admin');
+            Route::put('/{resident}/vehicle/{vehicle}/primary', 'adminSetPrimaryVehicle')->middleware('role:admin');
+            Route::delete('/{resident}/vehicle/{vehicle}', 'adminDeleteVehicle')->middleware('role:admin');
         });
 
         Route::controller(DashboardController::class)->prefix('/dashboard')->group(function () {
@@ -95,6 +102,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/guard-requests', 'loadGuardRequests');
             Route::get('/residents', 'loadResidents');
             Route::post('/guard-create', 'guardCreate');
+            Route::post('/verify-qr', 'verifyQrPass');
             Route::put('/guard-review/{id}', 'guardReview');
             Route::put('/status/{id}', 'updateStatus');
             Route::delete('/guard-delete/{id}', 'guardDelete');
@@ -129,6 +137,24 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         Route::get('/gate/status', [GateController::class, 'status']);
+    });
+
+    // Guard-Only Mobile Digital RFID Gate Remote (blocks residents & admins)
+    Route::middleware('role:security_guard,guard')->prefix('/gate')->group(function () {
+        Route::post('/guard-remote', [GateController::class, 'guardRemoteControl']);
+        Route::get('/guard-remote/history', [GateController::class, 'guardRemoteHistory']);
+    });
+
+    Route::controller(DeviceTokenController::class)->group(function () {
+        Route::post('/device-token', 'register');
+        Route::delete('/device-token', 'unregister');
+        Route::post('/notification/test-push', 'testPush');
+    });
+
+    Route::controller(AnnouncementController::class)->prefix('/announcements')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->middleware('role:admin');
+        Route::delete('/{announcement}', 'destroy')->middleware('role:admin');
     });
 
     Route::controller(NotificationController::class)->prefix('/notification')->group(function () {

@@ -84,12 +84,13 @@ API_BASE_URL = os.environ.get("API_BASE_URL") or (os.environ.get("APP_URL", "htt
 API_USERNAME = os.environ.get("API_USERNAME", "johndoe")
 API_PASSWORD = os.environ.get("API_PASSWORD", "johndoe")
 API_LOGIN_PATH = os.environ.get("API_LOGIN_PATH", "/auth/admin/login")
+GATE_INTERNAL_KEY = os.environ.get("GATE_INTERNAL_KEY", "oakwood-guard-bridge-2026")
 
 # Camera Setup
 # Entrance CCTV RTSP stream (used for LPR at gate entry)
 ENTRANCE_CAMERA_SOURCE = os.environ.get("ESP32_CAM_ENTRANCE_STREAM_URL") or os.environ.get("ESP32_CAM_STREAM_URL") or "rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2"
 # Exit CCTV RTSP stream (used for LPR at gate exit)
-EXIT_CAMERA_SOURCE = os.environ.get("ESP32_CAM_EXIT_STREAM_URL") or "rtsp://Capstonecameraexit:Capstonecameraexit@192.168.254.122:554/stream1"
+EXIT_CAMERA_SOURCE = os.environ.get("ESP32_CAM_EXIT_STREAM_URL") or "rtsp://Cameraexit:Cameraexit1234@192.168.86.39:554/stream2"
 # Active camera for LPR processing
 CAMERA_SOURCE = ENTRANCE_CAMERA_SOURCE
 
@@ -1784,6 +1785,80 @@ class MJPEGStreamHandler(BaseHTTPRequestHandler):
             pass
         except Exception:
             pass
+
+    def do_POST(self):
+        try:
+            self._handle_post()
+        except (ConnectionError, BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.error, OSError):
+            pass
+        except Exception as e:
+            try:
+                self._send_json(500, {"ok": False, "error": str(e)})
+            except Exception:
+                pass
+
+    def _send_json(self, code, payload):
+        body = json.dumps(payload).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _handle_post(self):
+        p = self.path.split('?')[0].rstrip('/')
+        if p != '/gate/command':
+            self._send_json(404, {"ok": False, "error": "Not found"})
+            return
+
+        provided_key = self.headers.get('X-Gate-Internal-Key', '')
+        if provided_key != GATE_INTERNAL_KEY:
+            self._send_json(403, {"ok": False, "error": "Unauthorized internal gate key"})
+            return
+
+        content_len = int(self.headers.get('Content-Length', 0) or 0)
+        raw_body = self.rfile.read(content_len) if content_len > 0 else b'{}'
+        try:
+            data = json.loads(raw_body.decode('utf-8'))
+        except Exception:
+            self._send_json(400, {"ok": False, "error": "Invalid JSON body"})
+            return
+
+        gate = str(data.get('gate', 'entrance')).lower()
+        action = str(data.get('action', 'open_cycle')).lower()
+        guard_name = str(data.get('guard', 'guard'))
+        reason = data.get('reason')
+
+        if gate not in ('entrance', 'exit', 'both') or action not in ('open_cycle', 'hold_open', 'close'):
+            self._send_json(422, {"ok": False, "error": "Invalid gate or action"})
+            return
+
+        print(f"[GUARD MOBILE RFID] Guard={guard_name} Gate={gate.upper()} Action={action.upper()} Reason={reason or '-'}")
+
+        if action == 'open_cycle':
+            if gate in ('entrance', 'both'):
+                trigger_gate_access_cycle('O')
+            if gate in ('exit', 'both'):
+                trigger_gate_access_cycle('X')
+        elif action == 'hold_open':
+            if gate in ('entrance', 'both'):
+                send_arduino_command('O')
+            if gate in ('exit', 'both'):
+                send_arduino_command('X')
+        elif action == 'close':
+            if gate in ('entrance', 'both'):
+                send_arduino_command('C')
+            if gate in ('exit', 'both'):
+                send_arduino_command('Z')
+
+        self._send_json(200, {
+            "ok": True,
+            "gate": gate,
+            "action": action,
+            "arduino_connected": bool(arduino and arduino.is_open),
+            "gate_state": gate_state,
+        })
 
     def _handle_get(self):
         p = self.path.split('?')[0].rstrip('/')

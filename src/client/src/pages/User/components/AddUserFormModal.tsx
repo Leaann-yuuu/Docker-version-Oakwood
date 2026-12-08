@@ -10,6 +10,7 @@ import axios from "axios";
 import type { GenderColumns } from "../../../interfaces/GenderInterface";
 import type { UserFieldErrors } from "../../../interfaces/UserInterface";
 import UploadInput from "../../../components/Input/UploadInput";
+import { sanitizeUsernameInput, suggestUsername } from "../../../utils/usernameSuggestion";
 
 
 
@@ -210,7 +211,20 @@ const AddUserFormModal: FC<AddUserFormModalProps> = ({ onUserAdded, refreshKey, 
                             <FloatingLabelInput label="Birth Date" type="date" name="birth_date" value={birthdate} onChange={(e) => { setBirthDate(e.target.value); clearFieldError("birth_date"); }} required errors={errors.birth_date} />
                         </div>
                         <div className="mb-4">
-                            <FloatingLabelInput label="Username" type="text" name="username" value={username} onChange={(e) => { setUsername(e.target.value); clearFieldError("username"); }} required errors={errors.username} />
+                            <FloatingLabelInput label="Username" type="text" name="username" value={username} onChange={(e) => { setUsername(sanitizeUsernameInput(e.target.value)); clearFieldError("username"); }} required errors={errors.username} />
+                            {suggestUsername(firstName, lastName) && username !== suggestUsername(firstName, lastName) && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setUsername(suggestUsername(firstName, lastName));
+                                        clearFieldError("username");
+                                    }}
+                                    className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 cursor-pointer transition"
+                                >
+                                    <span>Use suggestion:</span>
+                                    <span className="font-plate font-semibold">{suggestUsername(firstName, lastName)}</span>
+                                </button>
+                            )}
                         </div>
                         <div className="mb-4">
                             <FloatingLabelInput label="Password" type="password" name="password" value={password} onChange={(e) => { setPassword(e.target.value); clearFieldError("password"); }} required errors={errors.password} />

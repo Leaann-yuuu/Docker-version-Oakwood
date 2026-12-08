@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GateLog;
 use App\Models\Notification;
+use App\Models\SystemStatus;
 use App\Models\UpdateRequest;
 use App\Models\User;
 use App\Models\Visitor;
@@ -12,6 +14,7 @@ use App\Services\ActivityLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class VisitorController extends Controller
 {
@@ -192,7 +195,10 @@ class VisitorController extends Controller
         ]);
 
         $guard = $request->user();
-        $resident = User::findOrFail($validated['resident_id']);
+        $resident = User::where('user_id', $validated['resident_id'])
+            ->where('role', 'resident')
+            ->where('is_deleted', false)
+            ->firstOrFail();
 
         return DB::transaction(function () use ($validated, $guard, $resident, $request) {
             $visitor = Visitor::create([
@@ -672,5 +678,141 @@ class VisitorController extends Controller
             'today_completed' => $todayCompleted,
             'today_total' => $totalToday,
         ]);
+    }
+
+    /**
+     * Guard / Admin verifies a visitor QR Code Pass (e.g. OAKWOOD-VP:42:A1B2C3D4E5)
+     * as a fallback when LPR camera cannot capture the plate (motorcycle, pedestrian, glare, rain).
+     */
+    public function verifyQrPass(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'qr_code' => ['required', 'string', 'max:120'],
+            'open_gate' => ['nullable', 'boolean'],
+        ]);
+
+        $rawCode = strtoupper(trim($validated['qr_code']));
+        if (! preg_match('/^OAKWOOD-VP:(\d+):([A-F0-9]{10})$/', $rawCode, $matches)) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Invalid QR code format. Expected OAKWOOD-VP:<ID>:<SIGNATURE>.',
+            ], 422);
+        }
+
+        $requestId = (int) $matches[1];
+        $providedSig = $matches[2];
+
+        $visitorRequest = VisitorRequest::with(['visitor', 'resident'])->find($requestId);
+        if (! $visitorRequest) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Visitor pass record not found.',
+            ], 404);
+        }
+
+        $dateStr = \Carbon\Carbon::parse($visitorRequest->visit_date)->toDateString();
+        $expectedFull = VisitorRequest::signQrPayload(
+            (int) $visitorRequest->request_id,
+            (int) $visitorRequest->visitor_id,
+            $dateStr
+        );
+        $expectedSig = explode(':', $expectedFull)[2] ?? '';
+
+        if (! hash_equals($expectedSig, $providedSig)) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Invalid or tampered QR pass signature.',
+            ], 403);
+        }
+
+        $status = strtoupper((string) $visitorRequest->status);
+        if (! in_array($status, ['APPROVED', 'CONFIRMED', 'COMPLETED'], true)) {
+            return response()->json([
+                'valid' => false,
+                'message' => "Visitor pass cannot be used because status is {$status}.",
+            ], 422);
+        }
+
+        $today = now()->setTimezone(config('app.timezone', 'Asia/Manila'))->toDateString();
+        $startDate = $dateStr;
+        $endDate = $visitorRequest->visit_end_date
+            ? \Carbon\Carbon::parse($visitorRequest->visit_end_date)->toDateString()
+            : $startDate;
+
+        if ($today < $startDate || $today > $endDate) {
+            return response()->json([
+                'valid' => false,
+                'message' => "Visitor pass is only valid from {$startDate} to {$endDate}.",
+            ], 422);
+        }
+
+        $visitorName = $visitorRequest->visitor?->full_name ?? 'Visitor';
+        $hostName = $visitorRequest->resident?->owner_name ?? 'Resident';
+        $plate = strtoupper(trim((string) ($visitorRequest->visitor?->vehicle_plate ?? ''))) ?: 'QR-PASS';
+        $vehType = $visitorRequest->visitor?->vehicle_type ?: 'Walk-in / QR Pass';
+
+        GateLog::create([
+            'user_id' => $visitorRequest->resident_id,
+            'plate_number' => $plate,
+            'owner_name' => "Visitor: {$visitorName} (QR Pass • Host: {$hostName})",
+            'car_model' => $vehType,
+            'car_color' => 'QR-VERIFIED',
+            'direction' => 'IN',
+            'status' => 'authorized',
+            'logged_at' => now(),
+        ]);
+
+        // Notify ONLY this visitor's host homeowner (strict homeowner isolation)
+        if ($visitorRequest->resident_id) {
+            Notification::create([
+                'user_id' => $visitorRequest->resident_id,
+                'request_id' => $visitorRequest->request_id,
+                'title' => 'Visitor QR Pass Verified',
+                'message' => "Your visitor {$visitorName} [{$plate}] checked in at the gate via QR pass.",
+                'type' => 'visitor_access',
+                'is_read' => false,
+            ]);
+        }
+
+        $guard = $request->user();
+        $gateOpened = false;
+        if ($request->boolean('open_gate', false)) {
+            $system = SystemStatus::current();
+            $system->update(['gate_status' => 'open']);
+            $gateOpened = true;
+
+            if (! app()->runningUnitTests()) {
+                $bridgeBase = rtrim((string) env('GATE_BRIDGE_URL', 'http://host.docker.internal:5000'), '/');
+                $internalKey = (string) env('GATE_INTERNAL_KEY', 'oakwood-guard-bridge-2026');
+                try {
+                    Http::timeout(2)
+                        ->withHeaders(['X-Gate-Internal-Key' => $internalKey])
+                        ->post("{$bridgeBase}/gate/command", [
+                            'gate' => 'entrance',
+                            'action' => 'open_cycle',
+                            'guard' => $guard?->username ?? 'guard',
+                            'reason' => "QR Pass #{$requestId} ({$visitorName})",
+                        ]);
+                } catch (\Throwable $e) {
+                    // Best-effort bridge call; SystemStatus already synced
+                }
+            }
+        }
+
+        ActivityLogService::record('visitor_qr_pass_verified', $guard?->username ?? 'guard', $guard?->user_id, $request, [
+            'request_id' => $requestId,
+            'visitor' => $visitorName,
+            'resident_id' => $visitorRequest->resident_id,
+            'open_gate' => $gateOpened,
+        ]);
+
+        return response()->json([
+            'valid' => true,
+            'message' => $gateOpened
+                ? "Valid QR Pass for {$visitorName}. Entrance gate opened!"
+                : "Valid QR Pass for {$visitorName} (Host: {$hostName}).",
+            'gate_opened' => $gateOpened,
+            'request' => $visitorRequest,
+        ], 200);
     }
 }

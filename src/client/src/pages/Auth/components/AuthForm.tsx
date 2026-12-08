@@ -141,6 +141,7 @@ const AuthForm = ({
             gender: admissionForm.gender,
             birth_date: admissionForm.birth_date,
             email: admissionForm.email.trim(),
+            username: admissionForm.username.trim().toLowerCase() || undefined,
         };
 
         try {
@@ -192,8 +193,8 @@ const AuthForm = ({
 
             <div className="mb-8 flex flex-col items-center text-center">
                 <SparkleGlyph />
-                <h2 className="mt-4 text-[1.65rem] font-semibold tracking-tight text-white">{loginHeadline}</h2>
-                <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-violet-200/88">{loginSubtitle}</p>
+                <h2 className="mt-4 font-serif text-[1.9rem] font-semibold tracking-tight text-white">{loginHeadline}</h2>
+                <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-emerald-100/85">{loginSubtitle}</p>
             </div>
 
             <form onSubmit={handleLoginSubmit} className="max-h-[46vh] overflow-y-auto pr-0.5 scrollbar-thin">
@@ -223,14 +224,14 @@ const AuthForm = ({
                             type="checkbox"
                             checked={rememberMe}
                             onChange={(e) => setRememberMe(e.target.checked)}
-                            className="h-4 w-4 rounded border-white/35 bg-white/15 text-violet-500 accent-violet-500 focus:ring-violet-400/40 focus:ring-offset-0"
+                            className="h-4 w-4 rounded border-white/35 bg-white/15 text-emerald-500 accent-emerald-500 focus:ring-emerald-400/40 focus:ring-offset-0"
                         />
-                        <span className="text-sm text-violet-100/95">Remember me</span>
+                        <span className="text-sm text-emerald-50/95">Remember me</span>
                     </label>
                     <button
                         type="button"
                         onClick={() => setForgotPasswordOpen(true)}
-                        className="text-xs font-medium text-violet-200/95 underline-offset-4 hover:text-white hover:underline"
+                        className="text-xs font-medium text-emerald-200/95 underline-offset-4 hover:text-white hover:underline"
                     >
                         Forgot password?
                     </button>
@@ -238,19 +239,19 @@ const AuthForm = ({
 
                 <SubmitButton
                     className="w-full rounded-full border-0 py-3.5 text-sm font-semibold shadow-lg shadow-black/25"
-                    newClassName="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white py-3.5 text-sm font-semibold tracking-wide text-slate-900 shadow-lg shadow-black/20 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    newClassName="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold tracking-wide text-white shadow-lg shadow-emerald-950/40 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                     label="Log In"
                     loading={loginLoading}
                     loadingLabel="Signing in..."
                 />
             </form>
 
-            <p className="mt-8 text-center text-sm text-violet-200/90">
+            <p className="mt-8 text-center text-sm text-emerald-100/85">
                 Don&apos;t have an account?{" "}
                 <button
                     type="button"
                     onClick={() => setRegistrationOpen(true)}
-                    className="font-semibold text-white underline underline-offset-[3px] transition hover:text-violet-100"
+                    className="font-semibold text-emerald-300 underline underline-offset-[3px] transition hover:text-white"
                 >
                     Register Now
                 </button>

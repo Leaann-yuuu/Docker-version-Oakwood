@@ -947,7 +947,7 @@ class _ResidentUpdatesScreenState
                                           children: [
                                             CircleAvatar(
                                               radius: 10.r,
-                                              backgroundColor: const Color(0xFF7C3AED).withAlpha(120),
+                                              backgroundColor: const Color(0xFF059669).withAlpha(140),
                                               child: Text(
                                                 '${idx + 1}',
                                                 style: TextStyle(fontSize: 9.sp, color: Colors.white, fontWeight: FontWeight.bold),

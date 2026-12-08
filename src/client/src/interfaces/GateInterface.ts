@@ -16,6 +16,7 @@ export interface GateUser {
     car_model?: string;
     car_color?: string;
     profile_picture?: string | null;
+    is_approved?: boolean | number;
     vehicles?: Array<{
         vehicle_id?: number;
         plate_number: string;
@@ -127,6 +128,23 @@ export interface UpdateRequestItem {
     admin_notes?: string;
     resident?: GateUser;
     created_at: string;
+}
+
+export interface AnnouncementItem {
+    announcement_id: number;
+    user_id?: number | null;
+    title: string;
+    message: string;
+    priority: 'info' | 'warning' | 'urgent';
+    is_active: boolean;
+    expires_at?: string | null;
+    created_at: string;
+    author?: {
+        user_id: number;
+        first_name: string;
+        last_name: string;
+        username?: string;
+    } | null;
 }
 
 export interface ResidentRow extends GateUser {

@@ -65,7 +65,7 @@ class _AuthInputFieldState extends State<AuthInputField> {
               style: TextStyle(
                 fontSize: 12.sp,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xF2DDD6FE), // text-violet-200/95
+                color: const Color(0xF2D1FAE5), // emerald-100/95
                 letterSpacing: 0.3,
                 fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
               ),
@@ -74,7 +74,7 @@ class _AuthInputFieldState extends State<AuthInputField> {
                   const TextSpan(
                     text: ' *',
                     style: TextStyle(
-                      color: Color(0xFFF472B6), // pink-400
+                      color: Color(0xFFFDA4AF), // rose-300
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -102,11 +102,11 @@ class _AuthInputFieldState extends State<AuthInputField> {
             decoration: InputDecoration(
               hintText: widget.hint,
               hintStyle: TextStyle(
-                color: const Color(0x73DDD6FE), // violet-200/45
+                color: const Color(0x73D1FAE5), // emerald-100/45
                 fontSize: 14.sp,
               ),
               filled: true,
-              fillColor: const Color(0x731E1B4B), // bg-indigo-950/45
+              fillColor: const Color(0x73022C22), // bg-emerald-950/45
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 16.w,
                 vertical: 14.h,
@@ -131,8 +131,8 @@ class _AuthInputFieldState extends State<AuthInputField> {
                 borderRadius: BorderRadius.circular(14.r),
                 borderSide: BorderSide(
                   color: hasError
-                      ? const Color(0x99F87171)
-                      : const Color(0x47DDD6FE), // border-violet-200/28
+                      ? const Color(0xA6FB7185)
+                      : const Color(0x40A7F3D0), // border-emerald-200/25
                   width: 1,
                 ),
               ),
@@ -140,22 +140,22 @@ class _AuthInputFieldState extends State<AuthInputField> {
                 borderRadius: BorderRadius.circular(14.r),
                 borderSide: BorderSide(
                   color: hasError
-                      ? const Color(0xFFF87171)
-                      : const Color(0x8CDDD6FE), // focus:border-violet-200/55
+                      ? const Color(0xFFFB7185)
+                      : const Color(0x996EE7B7), // focus:border-emerald-300/60
                   width: 1.5,
                 ),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14.r),
                 borderSide: const BorderSide(
-                  color: Color(0x99F87171),
+                  color: Color(0xA6FB7185),
                   width: 1,
                 ),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14.r),
                 borderSide: const BorderSide(
-                  color: Color(0xFFF87171),
+                  color: Color(0xFFFB7185),
                   width: 1.5,
                 ),
               ),

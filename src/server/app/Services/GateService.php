@@ -362,10 +362,16 @@ class GateService
     {
         $plates = [];
 
-        // 1. Registered resident vehicles (tbl_vehicles)
+        // 1. Registered resident vehicles (tbl_vehicles) — only approved (or legacy null) vehicles
         $vehicles = Vehicle::with('user')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'approved');
+            })
             ->whereHas('user', function ($q) {
-                $q->where('is_deleted', false);
+                $q->where('is_deleted', false)
+                    ->where(function ($aq) {
+                        $aq->whereNull('is_approved')->orWhere('is_approved', true);
+                    });
             })
             ->get();
 
@@ -390,6 +396,9 @@ class GateService
 
         // 2. Fallback resident plates on tbl_users
         $residents = User::where('is_deleted', false)
+            ->where(function ($aq) {
+                $aq->whereNull('is_approved')->orWhere('is_approved', true);
+            })
             ->whereNotNull('plate_number')
             ->where('plate_number', '!=', '')
             ->get();
@@ -515,10 +524,16 @@ class GateService
      */
     private static function findByPlate(string $normalizedPlate): array
     {
-        // 1. Check in registered resident vehicles (tbl_vehicles)
+        // 1. Check in registered resident vehicles (tbl_vehicles) — only approved (or legacy null)
         $vehicle = Vehicle::with('user.gender')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'approved');
+            })
             ->whereHas('user', function ($q) {
-                $q->where('is_deleted', false);
+                $q->where('is_deleted', false)
+                    ->where(function ($aq) {
+                        $aq->whereNull('is_approved')->orWhere('is_approved', true);
+                    });
             })
             ->whereRaw('UPPER(REPLACE(REPLACE(plate_number, " ", ""), "-", "")) = ?', [$normalizedPlate])
             ->first();
@@ -539,6 +554,9 @@ class GateService
         // 2. Fallback to tbl_users plate_number
         $resident = User::with('gender')
             ->where('is_deleted', false)
+            ->where(function ($aq) {
+                $aq->whereNull('is_approved')->orWhere('is_approved', true);
+            })
             ->whereRaw('UPPER(REPLACE(REPLACE(plate_number, " ", ""), "-", "")) = ?', [$normalizedPlate])
             ->first();
 
@@ -822,10 +840,16 @@ class GateService
     {
         $canonicalInput = self::normalizeOcrLookalikes($normalizedPlate);
 
-        // Search in tbl_vehicles first
+        // Search in tbl_vehicles first — only approved (or legacy null)
         $vehicles = Vehicle::with('user')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'approved');
+            })
             ->whereHas('user', function ($q) {
-                $q->where('is_deleted', false);
+                $q->where('is_deleted', false)
+                    ->where(function ($aq) {
+                        $aq->whereNull('is_approved')->orWhere('is_approved', true);
+                    });
             })
             ->get();
 
@@ -863,6 +887,9 @@ class GateService
 
         $candidates = User::query()
             ->where('is_deleted', false)
+            ->where(function ($aq) {
+                $aq->whereNull('is_approved')->orWhere('is_approved', true);
+            })
             ->whereNotNull('plate_number')
             ->get();
 

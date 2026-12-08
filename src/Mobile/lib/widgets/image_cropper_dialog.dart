@@ -82,7 +82,7 @@ class _ImageCropperDialogState extends State<ImageCropperDialog>
     return FadeTransition(
       opacity: _closeCtrl,
       child: Dialog(
-        backgroundColor: const Color(0xFF0A0E27),
+        backgroundColor: const Color(0xFF0B120E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
         child: Container(
           width: 480.w,

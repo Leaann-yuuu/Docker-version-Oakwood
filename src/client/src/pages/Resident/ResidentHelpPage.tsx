@@ -50,7 +50,7 @@ const ResidentHelpPage = () => {
                         detail="+1 (555) 123-4567"
                         actionLabel="Call Now"
                         onAction={() => { window.location.href = "tel:+15551234567"; }}
-                        actionClass="bg-green-600 hover:bg-green-700"
+                        actionClass="bg-emerald-600 hover:bg-emerald-700"
                     />
                     <ContactCard
                         title="Email Support"
@@ -58,7 +58,7 @@ const ResidentHelpPage = () => {
                         detail="security@subdivision.com"
                         actionLabel="Send Email"
                         onAction={() => { window.location.href = "mailto:security@subdivision.com"; }}
-                        actionClass="bg-purple-600 hover:bg-purple-700"
+                        actionClass="bg-emerald-700 hover:bg-emerald-800"
                     />
                 </div>
 

@@ -145,7 +145,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen>
             "Enter your registered email address and we'll send you instructions to reset your password.",
             style: TextStyle(
               fontSize: 13.sp,
-              color: const Color(0xE0DDD6FE), // text-violet-200/88
+              color: const Color(0xE0D1FAE5), // emerald-100/88
               height: 1.4,
             ),
             textAlign: TextAlign.center,
@@ -183,15 +183,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen>
                 ),
                 SizedBox(height: 12.h),
 
-                // ── Submit Button (White Pill) ─────────────────────────────────
+                // ── Submit Button (Oakwood Emerald Pill) ───────────────────────
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A), // slate-900
-                      disabledBackgroundColor: Colors.white60,
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0x99059669),
                       elevation: 8,
                       shadowColor: const Color(0x4D000000),
                       padding: EdgeInsets.symmetric(vertical: 14.h),
@@ -205,7 +205,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen>
                             width: 20.r,
                             child: const CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              color: Color(0xFF0F172A),
+                              color: Colors.white,
                             ),
                           )
                         : Text(
@@ -228,9 +228,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen>
                     style: TextStyle(
                       fontSize: 13.sp,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xF2DDD6FE),
+                      color: const Color(0xFF6EE7B7),
                       decoration: TextDecoration.underline,
-                      decorationColor: const Color(0xF2DDD6FE),
+                      decorationColor: const Color(0xFF6EE7B7),
                     ),
                   ),
                 ),

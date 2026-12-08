@@ -38,9 +38,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         children: [
           // ── Custom app bar ─────────────────────────────────────────────
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0A0E27), Color(0xFF1D4ED8)],
+                colors: [AppColors.palette.heroFrom, AppColors.palette.heroTo],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

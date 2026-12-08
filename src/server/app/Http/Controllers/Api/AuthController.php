@@ -6,28 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Mail\ResidentGateAccessWelcomeMail;
 use App\Models\User;
 use App\Services\ActivityLogService;
+use App\Services\UsernameService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
-    private function generateUsername(string $firstName, string $lastName): string
-    {
-        $base = strtolower(preg_replace('/[^a-z0-9]/', '', $firstName.Str::substr($lastName, 0, 1)));
-        $base = Str::substr($base ?: 'user', 0, 6);
-
-        for ($attempt = 0; $attempt < 50; $attempt++) {
-            $candidate = Str::substr($base.random_int(100, 9999), 0, 12);
-            if (strlen($candidate) >= 6 && ! User::where('username', $candidate)->exists()) {
-                return $candidate;
-            }
-        }
-
-        return Str::substr($base.bin2hex(random_bytes(4)), 0, 12);
-    }
+    public function __construct(
+        private readonly UsernameService $usernameService,
+    ) {}
 
     private function generatePassword(): string
     {
@@ -42,9 +31,11 @@ class AuthController extends Controller
 
     private function resolveCredentials(array $validated): array
     {
-        $username = $validated['username'] ?? $this->generateUsername(
+        $normalizedUsername = $this->usernameService->normalize($validated['username'] ?? null);
+        $username = $normalizedUsername ?? $this->usernameService->generate(
             $validated['first_name'],
             $validated['last_name'],
+            $validated['middle_name'] ?? null,
         );
         $password = $validated['password'] ?? $this->generatePassword();
 
@@ -401,6 +392,12 @@ class AuthController extends Controller
 
     private function registerPortalUser(Request $request, string $role)
     {
+        if ($request->has('username')) {
+            $request->merge([
+                'username' => $this->usernameService->normalize($request->input('username')),
+            ]);
+        }
+
         $validated = $request->validate([
             'first_name' => ['required', 'max:55'],
             'middle_name' => ['nullable', 'max:55'],
@@ -408,10 +405,10 @@ class AuthController extends Controller
             'gender' => ['required', 'exists:tbl_genders,gender_id'],
             'birth_date' => ['required', 'date'],
             'email' => ['required', 'email', 'max:255'],
-            'username' => ['sometimes', 'min:6', 'max:50', Rule::unique('tbl_users', 'username')],
+            'username' => $this->usernameService->validationRules(required: false),
             'password' => ['sometimes', 'min:6', 'max:50', 'confirmed'],
             'contact_number' => ['nullable', 'string', 'regex:/^[0-9]{11}$/'],
-        ]);
+        ], $this->usernameService->validationMessages());
 
         [$username, $plainPassword] = $this->resolveCredentials($validated);
         $age = date_diff(date_create($validated['birth_date']), date_create('now'))->y;
@@ -474,6 +471,12 @@ class AuthController extends Controller
 
     public function residentRegister(Request $request)
     {
+        if ($request->has('username')) {
+            $request->merge([
+                'username' => $this->usernameService->normalize($request->input('username')),
+            ]);
+        }
+
         $validated = $request->validate([
             'first_name' => ['required', 'max:55'],
             'middle_name' => ['nullable', 'max:55'],
@@ -481,7 +484,7 @@ class AuthController extends Controller
             'gender' => ['required', 'exists:tbl_genders,gender_id'],
             'birth_date' => ['required', 'date'],
             'email' => ['required', 'email', 'max:255'],
-            'username' => ['sometimes', 'min:6', 'max:50', Rule::unique('tbl_users', 'username')],
+            'username' => $this->usernameService->validationRules(required: false),
             'password' => ['sometimes', 'min:6', 'max:50', 'confirmed'],
             'contact_number' => ['required', 'string', 'regex:/^[0-9]{11}$/'],
             'address' => ['nullable', 'max:255'],
@@ -492,7 +495,22 @@ class AuthController extends Controller
             'or_cr_image' => ['nullable', 'file', 'image', 'max:10240'],
             'valid_id_image' => ['nullable', 'file', 'image', 'max:10240'],
             'license_image' => ['nullable', 'file', 'image', 'max:10240'],
-        ]);
+            'registration_source' => ['nullable', 'in:mobile,web'],
+            'accepted_terms' => ['accepted_if:registration_source,mobile'],
+        ], array_merge($this->usernameService->validationMessages(), [
+            'accepted_terms.accepted_if' => 'You must accept the Terms and Agreement before creating an account.',
+        ]));
+
+        if (($validated['registration_source'] ?? null) === 'mobile'
+            && ! $request->hasFile('valid_id_image')
+            && ! $request->hasFile('license_image')) {
+            return response()->json([
+                'message' => 'A valid ID image is required for security verification.',
+                'errors' => [
+                    'valid_id_image' => ['A valid ID image is required for security verification.'],
+                ],
+            ], 422);
+        }
 
         [$username, $plainPassword] = $this->resolveCredentials($validated);
         $age = date_diff(date_create($validated['birth_date']), date_create('now'))->y;
@@ -553,16 +571,9 @@ class AuthController extends Controller
             $idImageUrl = '/api/resident-documents/license/' . $filename;
         }
 
-        // If a single 2-in-1 verification photo was uploaded, mirror it across both fields
-        if ($orCrPath && !$idImagePath) {
-            $idImagePath = $orCrPath;
-            $idImageUrl = $orCrUrl;
-        } elseif ($idImagePath && !$orCrPath) {
-            $orCrPath = $idImagePath;
-            $orCrUrl = $idImageUrl;
-        }
-
-        if ($plateNumber || $vehicleType || $orCrPath || $idImagePath) {
+        // Only create a vehicle record when the resident actually supplied vehicle information
+        $hasVehicleInfo = (bool) ($plateNumber || $vehicleType || $orCrPath);
+        if ($hasVehicleInfo) {
             \App\Models\Vehicle::create([
                 'user_id' => $user->user_id,
                 'plate_number' => $plateNumber ?: 'N/A',
@@ -646,7 +657,7 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         return response()->json([
-            'user' => $request->user()->load(['gender']),
+            'user' => $request->user()->load(['gender', 'vehicles']),
         ], 200);
     }
 
@@ -671,16 +682,22 @@ class AuthController extends Controller
             $user->save();
         }
 
+        if ($request->has('username')) {
+            $request->merge([
+                'username' => $this->usernameService->normalize($request->input('username')),
+            ]);
+        }
+
         if ($user->isAdmin()) {
             $validated = $request->validate([
                 'first_name' => ['sometimes', 'required', 'max:55'],
                 'middle_name' => ['nullable', 'max:55'],
                 'last_name' => ['sometimes', 'required', 'max:55'],
                 'email' => ['sometimes', 'required', 'email', 'max:255'],
-                'username' => ['sometimes', 'required', 'min:6', 'max:50', Rule::unique('tbl_users', 'username')->ignore($user->user_id, 'user_id')],
+                'username' => array_merge(['sometimes'], $this->usernameService->validationRules($user->user_id, required: true)),
                 'contact_number' => ['nullable', 'string', 'regex:/^[0-9]{11}$/'],
                 'address' => ['nullable', 'max:255'],
-            ]);
+            ], $this->usernameService->validationMessages());
 
             if (! empty($validated)) {
                 $user->update($validated);
@@ -710,13 +727,13 @@ class AuthController extends Controller
             'gender' => ['sometimes', 'required', 'exists:tbl_genders,gender_id'],
             'birth_date' => ['sometimes', 'required', 'date'],
             'email' => ['sometimes', 'required', 'email', 'max:255'],
-            'username' => ['sometimes', 'required', 'min:6', 'max:50', Rule::unique('tbl_users', 'username')->ignore($user->user_id, 'user_id')],
+            'username' => array_merge(['sometimes'], $this->usernameService->validationRules($user->user_id, required: true)),
             'contact_number' => ['sometimes', 'required', 'string', 'regex:/^[0-9]{11}$/'],
             'address' => ['sometimes', 'required', 'max:255'],
             'plate_number' => ['sometimes', 'required', 'max:20', Rule::unique('tbl_users', 'plate_number')->ignore($user->user_id, 'user_id')],
             'car_model' => ['sometimes', 'required', 'max:55'],
             'car_color' => ['sometimes', 'required', 'max:55'],
-        ]);
+        ], $this->usernameService->validationMessages());
 
         if (isset($validated['birth_date'])) {
             $validated['age'] = date_diff(date_create($validated['birth_date']), date_create('now'))->y;

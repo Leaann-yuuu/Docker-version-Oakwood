@@ -8,6 +8,7 @@ import oakwoodLogo from "../../../assets/img/oakwood-logo.png";
 import loginBackdrop from "../../../assets/img/subdivision-gate-background.png";
 import { CustomDatePicker } from "./CustomDatePicker";
 import { formatPlateInput } from "../../../utils/plateOcr";
+import { sanitizeUsernameInput, suggestUsername } from "../../../utils/usernameSuggestion";
 
 type TrailingIconName = "user" | "calendar" | "email" | "phone" | "lock" | "plate";
 
@@ -593,8 +594,33 @@ const RegistrationModal = ({
                                     </div>
                                 </div>
 
+                                <div className="mb-6">
+                                    <UnderlineField
+                                        label="Preferred Username (Optional)"
+                                        name="adm_username"
+                                        placeholder={suggestUsername(form.first_name, form.last_name) || "e.g. juan.santos"}
+                                        value={form.username}
+                                        onChange={(e) => setForm({ ...form, username: sanitizeUsernameInput(e.target.value) })}
+                                        maxLength={50}
+                                        error={err("username")}
+                                        trailingIcon="user"
+                                    />
+                                    {(form.username.trim() || suggestUsername(form.first_name, form.last_name)) && (
+                                        <div className="-mt-4 mb-2 flex flex-wrap items-center gap-2 text-xs text-emerald-100/80">
+                                            <span>
+                                                {form.username.trim()
+                                                    ? "Using custom username:"
+                                                    : "Auto-username preview:"}
+                                            </span>
+                                            <span className="inline-flex items-center rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-plate text-xs font-semibold text-emerald-200">
+                                                {form.username.trim() || suggestUsername(form.first_name, form.last_name)}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
                                 <p className="mb-2 text-center text-[12.5px] leading-relaxed text-white/75 font-medium">
-                                    Your username and password will be generated automatically and sent to the email address above.
+                                    Leave Preferred Username blank to auto-generate a memorable username from your name. Your password will be generated automatically and sent to the email address above.
                                 </p>
 
                                 {/* CAPTCHA */}

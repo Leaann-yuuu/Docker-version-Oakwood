@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/toast_helper.dart';
 import '../../models/notification_model.dart';
 import '../../providers/resident_provider.dart';
@@ -310,8 +311,8 @@ class _NotificationDetailDialogState
       return _NotificationTypeMeta(
         label: 'SECURITY ALERT',
         icon: Icons.shield_rounded,
-        color: const Color(0xFF8B5CF6),
-        bgColor: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+        color: const Color(0xFFD97706),
+        bgColor: const Color(0xFFD97706).withValues(alpha: 0.15),
       );
     }
 
@@ -969,11 +970,10 @@ class _NotificationDetailDialogState
                     ),
                     child: Text(
                       field.value,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
+                      style: AppTypography.mono(
                         fontWeight: FontWeight.bold,
                         fontSize: 12.sp,
-                        color: isDark ? const Color(0xFF4ADE80) : AppColors.primary,
+                        color: isDark ? const Color(0xFF34D399) : AppColors.primary,
                         letterSpacing: 1.2,
                       ),
                     ),

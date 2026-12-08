@@ -111,9 +111,7 @@ class CustomFloatingBottomNavBar extends StatelessWidget {
                                         color: p.navBadgeDot,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: isDark
-                                              ? const Color(0xFF131B2E)
-                                              : Colors.white,
+                                          color: p.bgCard,
                                           width: 1.5,
                                         ),
                                       ),

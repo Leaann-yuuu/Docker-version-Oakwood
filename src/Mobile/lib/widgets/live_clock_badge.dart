@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_theme.dart';
 
 /// A real-time live clock badge showing current time with seconds and date,
 /// matching the Oakwood Subdivision resident portal.
@@ -122,8 +123,7 @@ class _LiveClockBadgeState extends State<LiveClockBadge> {
               // Time with seconds
               Text(
                 timeFormatted,
-                style: TextStyle(
-                  fontFamily: 'monospace',
+                style: AppTypography.mono(
                   fontSize: 11.5.sp,
                   fontWeight: FontWeight.w700,
                   color: textColor,

@@ -6,8 +6,11 @@ use App\Models\Gender;
 use App\Models\Notification;
 use App\Models\SystemStatus;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -212,5 +215,65 @@ class AuthUnifiedLoginTest extends TestCase
         $showRes = $this->getJson('/api/notification/' . $notif->notification_id)->assertStatus(200);
         $this->assertStringNotContainsString('TopSecretPass99', $showRes->getContent());
         $this->assertStringNotContainsString('plain_password', $showRes->getContent());
+    }
+
+    public function test_mobile_resident_can_register_without_car_when_valid_id_and_terms_provided(): void
+    {
+        Storage::fake('public');
+        $admin = $this->createUser(['role' => 'admin']);
+
+        $validId = UploadedFile::fake()->create('valid_id.jpg', 50, 'image/jpeg');
+
+        $response = $this->post('/api/auth/resident/register', [
+            'first_name' => 'Ana',
+            'last_name' => 'Reyes',
+            'gender' => 1,
+            'birth_date' => '1998-04-12',
+            'email' => 'ana.reyes@oakwood.test',
+            'contact_number' => '09171234567',
+            'registration_source' => 'mobile',
+            'accepted_terms' => '1',
+            'valid_id_image' => $validId,
+        ], ['Accept' => 'application/json']);
+
+        $response->assertStatus(201);
+
+        $userId = $response->json('user.user_id');
+        $this->assertEquals(0, Vehicle::where('user_id', $userId)->count());
+
+        $notif = Notification::where('user_id', $admin->user_id)
+            ->where('type', 'registration_approval')
+            ->latest('notification_id')
+            ->first();
+        $this->assertNotNull($notif);
+        $payload = json_decode($notif->message, true);
+        $this->assertNull($payload['plate_number']);
+        $this->assertNull($payload['or_cr_image']);
+        $this->assertNotEmpty($payload['valid_id_image']);
+    }
+
+    public function test_mobile_resident_registration_requires_valid_id_and_terms(): void
+    {
+        $base = [
+            'first_name' => 'Ben',
+            'last_name' => 'Cruz',
+            'gender' => 1,
+            'birth_date' => '1996-02-20',
+            'email' => 'ben.cruz@oakwood.test',
+            'contact_number' => '09179998888',
+            'registration_source' => 'mobile',
+        ];
+
+        // Missing accepted_terms -> 422
+        $this->postJson('/api/auth/resident/register', $base)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['accepted_terms']);
+
+        // Accepted terms but missing valid_id_image -> 422
+        $this->postJson('/api/auth/resident/register', array_merge($base, [
+            'accepted_terms' => '1',
+        ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['valid_id_image']);
     }
 }

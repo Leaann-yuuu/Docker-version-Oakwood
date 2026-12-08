@@ -37,6 +37,19 @@ class ApiConstants {
   static String deleteNotification(int id) => '/notification/$id';
   static const String myUpdateRequests = '/update-request/my-requests';
   static const String submitUpdateRequest = '/update-request/submit';
+  static const String myVehicles = '/resident/vehicles';
+  static const String addVehicle = '/resident/vehicle';
+  static const String deviceToken = '/device-token';
+  static const String announcements = '/announcements';
+
+  // Guard-Only Mobile Remote & Visitor Endpoints
+  static const String guardRemoteGate = '/gate/guard-remote';
+  static const String guardRemoteHistory = '/gate/guard-remote/history';
+  static const String guardVisitorRequests = '/visitor/guard-requests';
+  static const String guardResidents = '/visitor/residents';
+  static const String guardCreateWalkin = '/visitor/guard-create';
+  static const String guardVerifyQr = '/visitor/verify-qr';
+  static String guardReviewVisitor(int id) => '/visitor/guard-review/$id';
 
   // Visitor Request Endpoints (Resident)
   static const String myVisitorRequests = '/visitor/my-requests';

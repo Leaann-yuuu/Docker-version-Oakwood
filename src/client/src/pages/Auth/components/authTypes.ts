@@ -7,6 +7,7 @@ export type AdmissionRegistrationForm = {
     gender: string;
     birth_date: string;
     email: string;
+    username: string;
     role: string;
     contact_number: string;
     plate_number: string;
@@ -26,6 +27,7 @@ export const emptyAdmissionForm = (): AdmissionRegistrationForm => ({
     gender: "",
     birth_date: "",
     email: "",
+    username: "",
     role: "Security Guard",
     contact_number: "",
     plate_number: "",

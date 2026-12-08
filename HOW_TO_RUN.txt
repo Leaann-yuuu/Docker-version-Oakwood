@@ -1,22 +1,79 @@
 ====================================================================
-  OAKWOOD SUBDIVISION GATE SYSTEM - HOW TO RUN INSTRUCTIONS
+  OAKWOOD SUBDIVISION GATE SYSTEM - FULL SETUP & RUN INSTRUCTIONS
 ====================================================================
 
 --------------------------------------------------------------------
-1. EASIEST WAY: 1-CLICK GUARDHOUSE LAUNCHER
+PREREQUISITES (FOR A NEW PC / GUARDHOUSE PC)
+--------------------------------------------------------------------
+  1. Docker Desktop (running)
+  2. Node.js 20+ & npm (for building the React frontend)
+  3. Python 3.10+ (for Tapo camera streaming, RapidOCR ONNX, Arduino)
+  4. Flutter SDK + JDK 21 (ONLY if building the Android Mobile APK)
+
+
+--------------------------------------------------------------------
+PART 1: FIRST-TIME SETUP (FRESH CLONE FROM `master`)
+--------------------------------------------------------------------
+  Step 1 - Clone the repo (master branch):
+    git clone -b master https://github.com/Leaann-yuuu/Docker-version-Oakwood.git
+    cd Docker-version-Oakwood
+
+  Step 2 - Create the persistent Docker MySQL volume (once per PC):
+    docker volume create oakwood_mysql_data
+
+  Step 3 - Configure Laravel environment (src/server/.env):
+    Copy src/server/.env.example to src/server/.env and check:
+      APP_URL=http://localhost
+      DB_CONNECTION=mysql
+      DB_HOST=127.0.0.1
+      DB_PORT=3307
+      DB_DATABASE=oakwood_db
+      DB_USERNAME=oakwood_user
+      DB_PASSWORD=OakwoodPass2026!
+      ESP32_CAM_ENTRANCE_STREAM_URL=rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2
+      ESP32_CAM_STREAM_URL=rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2
+      OCR_ENGINE=rapidocr
+
+  Step 4 - Install & build the React frontend (served by Nginx):
+    cd src\client
+    npm install
+    npm run build
+    cd ..\..
+    (Note: src/client/.env.production already sets VITE_API_URL=/api)
+
+  Step 5 - Build and start the full Docker stack (Nginx + Laravel + MySQL + phpMyAdmin):
+    docker compose up -d --build
+    (On first start, MySQL automatically imports db-init/mydatabase_from_xamp.sql)
+
+  Step 6 - Install PHP dependencies (if vendor/ is missing) & run Laravel migrations:
+    docker exec oakwood-web composer install --no-interaction
+    docker exec oakwood-web php artisan key:generate
+    docker exec oakwood-web php artisan migrate --force
+    docker exec oakwood-web php artisan config:clear
+
+  Step 7 - Install Python LPR dependencies (RapidOCR ONNX — fast CPU mode):
+    cd src\python
+    pip install -r requirements.txt
+    (Minimum required for RapidOCR mode: pip install rapidocr-onnxruntime opencv-python numpy requests pyserial)
+    cd ..\..
+
+
+--------------------------------------------------------------------
+PART 2: DAILY OPERATION — 1-CLICK GUARDHOUSE LAUNCHER
 --------------------------------------------------------------------
   Start everything: Double-click  START_GUARDHOUSE.bat
   Stop everything:  Double-click  STOP_GUARDHOUSE.bat
 
-  This starts Docker (Nginx + Laravel + MySQL + phpMyAdmin), launches
-  the Python Tapo camera & LPR controller, and opens the Guard Station
-  portal at http://localhost/login in App Mode.
+  What START_GUARDHOUSE.bat does automatically:
+    1. Starts Docker Compose (oakwood-nginx, oakwood-web, oakwood-mysql, oakwood-phpmyadmin)
+    2. Starts Python Tapo C210 camera streamer + RapidOCR ONNX LPR + Anti-Passback (Port 5000)
+    3. Opens http://localhost/login in App/Kiosk Mode
 
 
 --------------------------------------------------------------------
-2. MANUAL RUN: DOCKER + NGINX MODE (RECOMMENDED FOR DAILY USE)
+PART 3: MANUAL RUN (DOCKER + NGINX MODE — RECOMMENDED)
 --------------------------------------------------------------------
-  Step 1 - Start Docker services (Nginx, Laravel API, MySQL, phpMyAdmin):
+  Step 1 - Start Docker stack:
     cd d:\Docker\Docker-version-Oakwood
     docker compose up -d
 
@@ -25,65 +82,95 @@
     python python/lpr_gate_controller.py
 
   Step 3 - Open in browser:
-    Portal (Unified Login):  http://localhost/login
-    phpMyAdmin:              http://localhost:8081
-    Entrance Camera Stream:  http://localhost/stream
+    Unified Login (Admin / Guard / Resident): http://localhost/login
+    phpMyAdmin:                               http://localhost:8081
+    Entrance Camera Stream:                   http://localhost/stream
+    Real-Time LPR SSE Events:                 http://localhost/events
 
-  After editing React frontend code (src/client), rebuild once so
-  Nginx serves your latest changes:
+  After editing React code (src/client), rebuild once so Nginx serves changes:
     cd d:\Docker\Docker-version-Oakwood\src\client
     npm run build
 
-  To stop Docker services:
+  To stop Docker stack:
     cd d:\Docker\Docker-version-Oakwood
     docker compose stop
 
 
 --------------------------------------------------------------------
-3. MANUAL RUN: DEV MODE WITH HOT-RELOAD (FOR CODING / EDITING)
+PART 4: MANUAL RUN — DEV MODE WITH HOT-RELOAD (WHILE CODING)
 --------------------------------------------------------------------
-  Use this when actively developing so frontend changes appear
-  instantly without running "npm run build".
-
-  Step 1 - Make sure MySQL container is running:
-    cd d:\Docker\Docker-version-Oakwood
-    docker compose up -d db
-
-  Step 2 - Terminal 1: Start Laravel Backend API (Port 8080):
-    cd d:\Docker\Docker-version-Oakwood\src\server
-    php artisan serve --port=8080
-
-  Step 3 - Terminal 2: Start React Frontend Dev Server (Port 5173):
-    cd d:\Docker\Docker-version-Oakwood\src\client
-    npm run dev
-
-  Step 4 - Terminal 3: Start Tapo Camera & LPR Service (Port 5000):
-    cd d:\Docker\Docker-version-Oakwood\src
-    python python/lpr_gate_controller.py
-
-  Step 5 - Open in browser:
-    Portal (Unified Login):  http://localhost:5173/login
+  1. Start MySQL container only:
+       docker compose up -d db
+  2. Terminal 1 — Laravel API (Port 8080):
+       cd src\server
+       php artisan serve --port=8080
+  3. Terminal 2 — React Vite Dev Server (Port 5173):
+       cd src\client
+       npm run dev
+  4. Terminal 3 — Python LPR & Camera Service (Port 5000):
+       cd src
+       python python/lpr_gate_controller.py
+  5. Open: http://localhost:5173/login
 
 
 --------------------------------------------------------------------
-4. QUICK REFERENCE
+PART 5: MOBILE APP (FLUTTER APK FOR ANDROID PHONE TESTING)
 --------------------------------------------------------------------
-  Unified Login Page (Admin, Security Guard, and Resident all log in
-  from the same login page and are routed automatically by role):
-    Docker + Nginx mode:  http://localhost/login
-    Dev mode:             http://localhost:5173/login
+  Step 1 - Find this PC's local Wi-Fi/LAN IP address:
+    ipconfig   (e.g. 192.168.86.25)
 
-  Database (Docker MySQL):
-    Host:      127.0.0.1
-    Port:      3307
-    Database:  oakwood_db
-    Username:  oakwood_user
-    Password:  OakwoodPass2026!
-    phpMyAdmin: http://localhost:8081
+  Step 2 - Create src\Mobile\.env pointing to your PC's LAN IP (Port 80 Nginx):
+    API_URL=http://192.168.86.25
+    APP_NAME=Oakwood Subdivision
 
-  Entrance Camera (Tapo C210 - 720p stream2):
-    rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2
-    Configured in: src/server/.env
+  Step 3 - Ensure Flutter uses JDK 21 (Gradle 8.14 requires JDK 17 or 21, not JDK 25):
+    flutter config --jdk-dir="C:\Users\avia\.jdks\jdk-21.0.13.1+2"
 
-  Check running Docker containers:
+  Step 4 - Build the Release APK:
+    cd src\Mobile
+    flutter pub get
+    flutter build apk --release
+
+  Output APK:
+    src\Mobile\build\app\outputs\flutter-apk\app-release.apk
+
+  Install over Wi-Fi (no USB cable needed):
+    Copy app-release.apk to src\server\storage\app\public\Oakwood-Subdivision.apk
+    Then open on phone (same Wi-Fi): http://<YOUR-PC-IP>/storage/Oakwood-Subdivision.apk
+
+
+--------------------------------------------------------------------
+PART 6: VERIFICATION & AUTOMATED TESTS
+--------------------------------------------------------------------
+  Check Docker containers:
     docker compose ps
+
+  Run Laravel PHPUnit tests (27 tests — uses in-memory SQLite, safe for oakwood_db):
+    cd src\server
+    php artisan test
+
+  Run Python RapidOCR ONNX unit tests & speed check:
+    python src\python\test_ocr_engine.py
+
+  Switch OCR engine (optional in src/server/.env):
+    OCR_ENGINE=rapidocr   (Default — fast ONNX CPU, ~0.3-0.45s/scan)
+    OCR_ENGINE=easyocr    (Legacy PyTorch fallback)
+
+
+--------------------------------------------------------------------
+QUICK REFERENCE — SERVICES & CREDENTIALS
+--------------------------------------------------------------------
+  Nginx Portal (Web + API + SSE + Streams): http://localhost
+  phpMyAdmin:                               http://localhost:8081
+  MySQL Host Port:                          127.0.0.1:3307
+  MySQL Database / User / Password:         oakwood_db / oakwood_user / OakwoodPass2026!
+  MySQL Root Password:                      OakwoodRoot2026!
+  Tapo C210 Entrance RTSP (720p stream2):   rtsp://Capstonecameraentrance:Capstone1234@192.168.86.34:554/stream2
+
+  Key Features Included in Latest Build:
+    - Single Unified Login (/login) with automatic role routing (Admin, Guard, Resident)
+    - Real-Time Server-Sent Events (SSE) for notifications, gate status & LPR detections
+    - Anti-Passback (entered plates cannot re-enter until an OUT exit is logged)
+    - Registration Approval Modal (password stripped from API, document previews, Approve/Reject)
+    - RapidOCR ONNX engine (shared across cameras, full 720p car capture preserved)
+    - Light-mode Oakwood Residents mobile splash screen

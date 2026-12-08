@@ -26,7 +26,7 @@ class VisitorRequest extends Model
         'guard_remarks',
     ];
 
-    protected $appends = ['guard'];
+    protected $appends = ['guard', 'qr_code_payload'];
 
     public function visitor()
     {
@@ -46,6 +46,33 @@ class VisitorRequest extends Model
     public function getGuardAttribute()
     {
         return $this->relationLoaded('securityGuard') ? $this->securityGuard : $this->securityGuard()->first();
+    }
+
+    public static function signQrPayload(int $requestId, int $visitorId, string $visitDate): string
+    {
+        $sig = strtoupper(substr(
+            hash_hmac('sha256', "{$requestId}|{$visitorId}|{$visitDate}", (string) config('app.key')),
+            0,
+            10
+        ));
+
+        return "OAKWOOD-VP:{$requestId}:{$sig}";
+    }
+
+    public function getQrCodePayloadAttribute(): ?string
+    {
+        $status = strtoupper((string) $this->status);
+        if (! in_array($status, ['APPROVED', 'CONFIRMED', 'COMPLETED'], true)) {
+            return null;
+        }
+
+        if (! $this->request_id || ! $this->visitor_id || ! $this->visit_date) {
+            return null;
+        }
+
+        $dateStr = \Carbon\Carbon::parse($this->visit_date)->toDateString();
+
+        return self::signQrPayload((int) $this->request_id, (int) $this->visitor_id, $dateStr);
     }
 
     public function notifications()

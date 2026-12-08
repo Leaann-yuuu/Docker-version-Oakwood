@@ -107,10 +107,17 @@ const UserProfileModal: FC<UserProfileModalProps> = ({ isOpen, onClose, user, on
     return () => clearTimeout(timer);
   }, [statusModal]);
 
+  const isAdmin = user.role === "admin";
   const isResident = user.role === "resident";
   const isSecurityGuard = user.role === "guard" || user.role === "security_guard";
   const canEdit = !isSecurityGuard;
-  const roleDisplay = isResident ? "Resident" : "Security Guard";
+  const roleDisplay = isAdmin
+    ? "Administrator"
+    : isResident
+      ? "Resident Member"
+      : isSecurityGuard
+        ? "Security Guard"
+        : "Member";
 
   const handleAvatarClick = () => {
     if (!canEdit || uploading) return;
@@ -305,7 +312,7 @@ const UserProfileModal: FC<UserProfileModalProps> = ({ isOpen, onClose, user, on
             />
 
             {/* ── Profile Header with Expanded Cover Banner ── */}
-            <div className="mb-6 sm:mb-8 overflow-hidden rounded-2xl border border-white/10 bg-[#16161c]/90 shadow-2xl">
+            <div className="mb-6 sm:mb-8 overflow-hidden rounded-2xl border border-emerald-500/20 bg-[#0b120e]/95 shadow-2xl">
               {/* Expanded Top Cover Banner (Login Form Background Image containing "My Profile" text & close button) */}
               <div className="relative h-48 sm:h-56 w-full overflow-hidden">
                 <img
@@ -313,8 +320,8 @@ const UserProfileModal: FC<UserProfileModalProps> = ({ isOpen, onClose, user, on
                   alt="Cover Banner"
                   className="absolute inset-0 h-full w-full object-cover scale-105"
                 />
-                {/* Gradient overlays for crisp readability and login backdrop aesthetic */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-indigo-950/45 to-purple-950/70" />
+                {/* Gradient overlays for crisp readability and Oakwood Emerald aesthetic */}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-emerald-950/55 to-[#050806]/85" />
                 <div
                   className="pointer-events-none absolute inset-0 opacity-25"
                   style={{
@@ -488,7 +495,7 @@ const UserProfileModal: FC<UserProfileModalProps> = ({ isOpen, onClose, user, on
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
                     <span>{user.email || user.username || "Member Account"}</span>
                     <span className="text-zinc-600">&bull;</span>
-                    <span className="capitalize text-blue-300 font-medium">{roleDisplay} Member</span>
+                    <span className={isAdmin ? "text-emerald-300 font-medium" : "text-blue-300 font-medium"}>{roleDisplay}</span>
                     <span className="text-zinc-600">&bull;</span>
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
@@ -572,7 +579,7 @@ const UserProfileModal: FC<UserProfileModalProps> = ({ isOpen, onClose, user, on
                   <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-md">
                     <div className="mb-5 flex items-center gap-3">
                       <div className="h-6 w-6 rounded-md bg-[#3f2a4f] flex items-center justify-center">
-                        <svg className="h-3.5 w-3.5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-3.5 w-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1M18 16a3 3 0 01-3-3V8.586a1 1 0 01.293-.707l2.828-2.828A1 1 0 0118.828 5H21a1 1 0 011 1v10a1 1 0 01-1 1h-1" />
                         </svg>

@@ -13,7 +13,7 @@ class AppLoading extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(
+          CircularProgressIndicator(
             color: AppColors.primary,
             strokeWidth: 3,
           ),
@@ -36,7 +36,7 @@ class AppInlineLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       width: 20,
       height: 20,
       child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),

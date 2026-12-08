@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/router/app_router.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -17,8 +18,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
-  static const Color _oakGreen = Color(0xFF2E7D32);
-  static const Color _oakBrown = Color(0xFF6D3B1A);
+  static const Color _oakEmerald = Color(0xFF059669);
+  static const Color _oakForest = Color(0xFF065F46);
 
   late AnimationController _logoController;
   late AnimationController _pulseController;
@@ -94,21 +95,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: const Color(0xFFF3F8F2),
+        systemNavigationBarColor: const Color(0xFFECFDF5),
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: Colors.white,
         body: Stack(
           children: [
-            // Clean light-mode Oakwood gradient background
+            // Clean light-mode Oakwood Emerald gradient background
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
                     Color(0xFFFFFFFF),
-                    Color(0xFFFAFDF9),
-                    Color(0xFFF1F7F0),
+                    Color(0xFFF8FBF9),
+                    Color(0xFFECFDF5),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -116,7 +117,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               ),
             ),
 
-            // Soft decorative pulsing rings in Oakwood green
+            // Soft decorative pulsing rings in Oakwood Emerald
             Center(
               child: AnimatedBuilder(
                 animation: _pulseController,
@@ -133,7 +134,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: _oakGreen,
+                              color: _oakEmerald,
                               width: 1.5,
                             ),
                           ),
@@ -147,9 +148,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                           height: 220.r,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: _oakGreen.withAlpha(10),
+                            color: _oakEmerald.withAlpha(12),
                             border: Border.all(
-                              color: _oakGreen.withAlpha(90),
+                              color: _oakEmerald.withAlpha(90),
                               width: 1.2,
                             ),
                           ),
@@ -192,19 +193,19 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                   vertical: 7.h,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F5E9),
+                                  color: const Color(0xFFECFDF5),
                                   borderRadius: BorderRadius.circular(999.r),
                                   border: Border.all(
-                                    color: _oakGreen.withAlpha(65),
+                                    color: _oakEmerald.withAlpha(75),
                                     width: 1,
                                   ),
                                 ),
                                 child: Text(
                                   'OAKWOOD RESIDENTS',
-                                  style: TextStyle(
+                                  style: AppTypography.sans(
                                     fontSize: 12.sp,
                                     fontWeight: FontWeight.w700,
-                                    color: _oakBrown,
+                                    color: _oakForest,
                                     letterSpacing: 2.2,
                                   ),
                                 ),
@@ -215,10 +216,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                               Text(
                                 'Smart Gate Access & Community Portal',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: AppTypography.sans(
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF526656),
+                                  color: const Color(0xFF475569),
                                   letterSpacing: 0.2,
                                 ),
                               ),
@@ -230,16 +231,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   ),
                   const Spacer(),
 
-                  // Subtle green loading dots & footer
-                  _PulsingDots(color: _oakGreen),
+                  // Subtle Emerald loading dots & footer
+                  _PulsingDots(color: _oakEmerald),
                   SizedBox(height: 14.h),
                   Text(
                     'Oakwood Subdivision',
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF839587),
-                      letterSpacing: 0.6,
+                    style: AppTypography.serif(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF475569),
+                      letterSpacing: 0.8,
                     ),
                   ),
                   SizedBox(height: 28.h),

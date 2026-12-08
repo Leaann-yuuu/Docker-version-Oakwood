@@ -50,7 +50,7 @@ class UnderlineInputField extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.sp,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xCCDDD6FE), // text-violet-200/80
+                color: const Color(0xCCD1FAE5), // emerald-100/80
                 fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
               ),
               children: [
@@ -58,7 +58,7 @@ class UnderlineInputField extends StatelessWidget {
                   const TextSpan(
                     text: ' *',
                     style: TextStyle(
-                      color: Color(0xFFF87171), // red-400
+                      color: Color(0xFFFB7185), // rose-400
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -98,7 +98,7 @@ class UnderlineInputField extends StatelessWidget {
                       padding: EdgeInsets.only(bottom: 6.h),
                       child: Icon(
                         trailingIcon,
-                        color: const Color(0x99C4B5FD), // violet-300/60
+                        color: const Color(0x996EE7B7), // emerald-300/60
                         size: 18.r,
                       ),
                     )
@@ -112,19 +112,19 @@ class UnderlineInputField extends StatelessWidget {
               ),
               focusedBorder: const UnderlineInputBorder(
                 borderSide: BorderSide(
-                  color: Color(0xFFA78BFA),
+                  color: Color(0xFF34D399),
                   width: 2,
                 ),
               ),
               errorBorder: const UnderlineInputBorder(
                 borderSide: BorderSide(
-                  color: Color(0xFFF87171),
+                  color: Color(0xFFFB7185),
                   width: 1.5,
                 ),
               ),
               focusedErrorBorder: const UnderlineInputBorder(
                 borderSide: BorderSide(
-                  color: Color(0xFFF87171),
+                  color: Color(0xFFFB7185),
                   width: 2,
                 ),
               ),
@@ -138,7 +138,7 @@ class UnderlineInputField extends StatelessWidget {
             Text(
               errorText!,
               style: TextStyle(
-                color: const Color(0xFFF87171),
+                color: const Color(0xFFFB7185),
                 fontSize: 12.sp,
               ),
             ),

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GateLog;
 use App\Models\SystemStatus;
+use App\Services\ActivityLogService;
 use App\Services\GateService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -63,6 +66,122 @@ class GateController extends Controller
             'message' => 'Gate status updated.',
             'gate_status' => $system->gate_status,
         ]);
+    }
+
+    /**
+     * Guard-only mobile gate remote (digital RFID substitute).
+     * Dispatches directly to local Python/Arduino bridge (<150ms) and logs full audit trail.
+     */
+    public function guardRemoteControl(Request $request)
+    {
+        $validated = $request->validate([
+            'gate' => ['required', 'in:entrance,exit,both'],
+            'action' => ['required', 'in:open_cycle,hold_open,close'],
+            'reason' => ['nullable', 'string', 'max:120'],
+            'plate_number' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $user = $request->user();
+        $gate = $validated['gate'];
+        $action = $validated['action'];
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        if (! app()->runningUnitTests()) {
+            $cooldownKey = "guard_remote_cooldown_{$user->user_id}_{$gate}_{$action}";
+            if (! Cache::add($cooldownKey, true, 2)) {
+                return response()->json([
+                    'message' => 'Please wait 2 seconds before sending the same gate command again.',
+                ], 429);
+            }
+        }
+
+        $targetStatus = $action === 'close' ? 'closed' : 'open';
+        $system = SystemStatus::current();
+        $system->update(['gate_status' => $targetStatus]);
+
+        $bridgeDispatched = false;
+        $arduinoConnected = false;
+
+        if (! app()->runningUnitTests()) {
+            $bridgeBase = rtrim((string) env('GATE_BRIDGE_URL', 'http://host.docker.internal:5000'), '/');
+            $internalKey = (string) env('GATE_INTERNAL_KEY', 'oakwood-guard-bridge-2026');
+
+            try {
+                $resp = Http::timeout(2)
+                    ->withHeaders(['X-Gate-Internal-Key' => $internalKey])
+                    ->post("{$bridgeBase}/gate/command", [
+                        'gate' => $gate,
+                        'action' => $action,
+                        'guard' => $user->username ?? $user->owner_name,
+                        'reason' => $reason !== '' ? $reason : null,
+                    ]);
+
+                if ($resp->successful()) {
+                    $bridgeDispatched = true;
+                    $arduinoConnected = (bool) $resp->json('arduino_connected', false);
+                }
+            } catch (\Throwable $e) {
+                // Keep SystemStatus synced so polling fallback picks it up if bridge was unreachable
+            }
+        }
+
+        $guardDisplayName = $user->owner_name ?: $user->username ?: 'Security Guard';
+        $plateDisplay = strtoupper(trim((string) ($validated['plate_number'] ?? ''))) ?: 'GUARD-RFID';
+        $ownerLabel = "Guard: {$guardDisplayName}" . ($reason !== '' ? " ({$reason})" : '');
+
+        $gateLog = null;
+        if ($action !== 'close') {
+            $gateLog = GateLog::create([
+                'user_id' => $user->user_id,
+                'plate_number' => $plateDisplay,
+                'owner_name' => $ownerLabel,
+                'car_model' => 'Guard Mobile Remote',
+                'car_color' => strtoupper($gate),
+                'direction' => $gate === 'exit' ? 'OUT' : 'IN',
+                'status' => 'authorized',
+                'logged_at' => now(),
+            ]);
+        }
+
+        ActivityLogService::record('guard_mobile_gate_remote', $user->username, $user->user_id, $request, [
+            'gate' => $gate,
+            'action' => $action,
+            'reason' => $reason !== '' ? $reason : null,
+            'plate_number' => $plateDisplay,
+            'bridge_dispatched' => $bridgeDispatched,
+        ]);
+
+        $actionLabel = match ($action) {
+            'open_cycle' => 'opened (IR auto-close active)',
+            'hold_open' => 'held open',
+            'close' => 'closed',
+        };
+
+        return response()->json([
+            'message' => ucfirst($gate) . " gate {$actionLabel}.",
+            'gate' => $gate,
+            'action' => $action,
+            'gate_status' => $system->fresh()->gate_status,
+            'bridge_dispatched' => $bridgeDispatched,
+            'arduino_connected' => $arduinoConnected,
+            'log' => $gateLog,
+        ], 200);
+    }
+
+    /**
+     * Recent mobile remote actuations triggered by guards.
+     */
+    public function guardRemoteHistory()
+    {
+        $history = GateLog::where('car_model', 'Guard Mobile Remote')
+            ->orWhere('plate_number', 'GUARD-RFID')
+            ->orderByDesc('logged_at')
+            ->limit(15)
+            ->get();
+
+        return response()->json([
+            'history' => $history,
+        ], 200);
     }
 
     public function updateSystemHealth(Request $request)

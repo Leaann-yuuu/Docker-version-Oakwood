@@ -55,13 +55,13 @@ const AuthField: FC<AuthFieldProps> = ({
     const inputType = isPassword && passwordToggle && showPassword ? "text" : type;
 
     const inputClass =
-        "w-full rounded-xl border border-violet-200/28 bg-indigo-950/45 px-4 py-3.5 text-sm text-white placeholder:text-violet-200/45 outline-none transition focus:border-violet-200/55 focus:bg-indigo-950/58 focus:ring-2 focus:ring-violet-400/22 [color-scheme:dark]";
+        "w-full rounded-xl border border-emerald-200/25 bg-emerald-950/45 px-4 py-3.5 text-sm text-white placeholder:text-emerald-100/45 outline-none transition focus:border-emerald-300/60 focus:bg-emerald-950/60 focus:ring-2 focus:ring-emerald-400/25 [color-scheme:dark]";
 
     return (
         <div className="mb-4">
-            <label htmlFor={name} className="mb-2 block text-xs font-medium tracking-wide text-violet-200/95">
+            <label htmlFor={name} className="mb-2 block text-xs font-medium tracking-wide text-emerald-100/95">
                 {label}
-                {required && <span className="ml-0.5 text-pink-300">*</span>}
+                {required && <span className="ml-0.5 text-rose-300">*</span>}
             </label>
             {children ? (
                 <select
@@ -84,7 +84,7 @@ const AuthField: FC<AuthFieldProps> = ({
                         onChange={onChange}
                         required={required}
                         autoFocus={autoFocus}
-                        className={`${inputClass} pr-12 ${hasError ? "border-red-400/55 focus:ring-red-400/25" : ""}`}
+                        className={`${inputClass} pr-12 ${hasError ? "border-rose-400/65 focus:ring-rose-400/25" : ""}`}
                     />
                     <button
                         type="button"
@@ -105,10 +105,10 @@ const AuthField: FC<AuthFieldProps> = ({
                     onChange={onChange}
                     required={required}
                     autoFocus={autoFocus}
-                    className={`${inputClass} ${hasError ? "border-red-400/55 focus:ring-red-400/25" : ""}`}
+                    className={`${inputClass} ${hasError ? "border-rose-400/65 focus:ring-rose-400/25" : ""}`}
                 />
             )}
-            {hasError && <p className="mt-1.5 text-xs text-pink-300">{errors?.[0]}</p>}
+            {hasError && <p className="mt-1.5 text-xs text-rose-300">{errors?.[0]}</p>}
         </div>
     );
 };

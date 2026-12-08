@@ -11,9 +11,11 @@ import '../../core/utils/image_helper.dart';
 import '../../core/utils/plate_input_formatter.dart';
 import '../../core/utils/toast_helper.dart';
 import '../../models/user_model.dart';
+import '../../models/vehicle_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/resident_provider.dart';
 import '../../widgets/modals/action_confirm_dialog.dart';
+import '../../widgets/modals/add_vehicle_dialog.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../../widgets/theme_toggle.dart';
 import '../../widgets/live_clock_badge.dart';
@@ -975,40 +977,234 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // ── Vehicle Information Card ─────────────────────────────────────────────
   Widget _buildVehicleInfoCard(User user, {required bool isAdmin}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final vehiclesAsync = ref.watch(myVehiclesProvider);
+    final vehicles = vehiclesAsync.value ?? const <VehicleModel>[];
+
     return _SectionCard(
       icon: Icons.directions_car_rounded,
       iconColor: AppColors.primary,
       iconBgColor: AppColors.primaryLight,
-      title: 'Vehicle Information',
+      title: 'My Vehicles',
       onEditTap: isAdmin ? () => _openEditModal(user) : null,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Row 1: Plate Number (highlighted) + Car Model
-          Row(
-            children: [
-              Expanded(
-                child: _InfoTile(
-                  label: 'PLATE NUMBER',
-                  value: user.plateNumber,
-                  isHighlighted: true,
-                  highlightColor: AppColors.primary,
+          if (vehiclesAsync.isLoading && vehicles.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 14.h),
+              child: const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: _InfoTile(
-                  label: 'CAR MODEL',
-                  value: user.carModel,
+            )
+          else if (vehicles.isNotEmpty) ...[
+            ...vehicles.map((veh) => _buildVehicleRow(veh, isDark)),
+          ] else if (user.plateNumber != null &&
+              user.plateNumber!.trim().isNotEmpty &&
+              user.plateNumber!.trim().toUpperCase() != 'N/A') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _InfoTile(
+                    label: 'PLATE NUMBER',
+                    value: user.plateNumber,
+                    isHighlighted: true,
+                    highlightColor: AppColors.primary,
+                  ),
+                ),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: _InfoTile(
+                    label: 'CAR MODEL',
+                    value: user.carModel,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 12.h),
+            _InfoTile(
+              label: 'CAR COLOR',
+              value: user.carColor,
+            ),
+          ] else ...[
+            Container(
+              padding: EdgeInsets.all(14.r),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF141821)
+                    : const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF2B3240)
+                      : const Color(0xFFE5E7EB),
                 ),
               ),
-            ],
-          ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.directions_car_outlined,
+                    color: AppColors.textSecondary,
+                    size: 22.r,
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Text(
+                      'No vehicles registered yet. Tap "Add Vehicle" below and upload your OR/CR to enable gate access.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.sp,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           SizedBox(height: 12.h),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final added = await AddVehicleDialog.show(context);
+                if (added == true) {
+                  ref.invalidate(myVehiclesProvider);
+                }
+              },
+              icon: Icon(Icons.add_circle_outline_rounded, size: 18.r),
+              label: Text(
+                'Add Vehicle (OR/CR Required)',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-          // Row 2: Car Color
-          _InfoTile(
-            label: 'CAR COLOR',
-            value: user.carColor,
+  Widget _buildVehicleRow(VehicleModel veh, bool isDark) {
+    Color statusColor;
+    String statusLabel;
+    switch (veh.status) {
+      case 'pending':
+        statusColor = const Color(0xFFF59E0B);
+        statusLabel = 'Pending OR/CR';
+        break;
+      case 'suspended':
+        statusColor = const Color(0xFFEF4444);
+        statusLabel = 'Suspended';
+        break;
+      case 'rejected':
+        statusColor = const Color(0xFFEF4444);
+        statusLabel = 'Rejected';
+        break;
+      default:
+        statusColor = const Color(0xFF10B981);
+        statusLabel = 'Approved';
+        break;
+    }
+
+    return Container(
+      margin: EdgeInsets.only(bottom: 10.h),
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF141821) : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2B3240) : const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFF111827),
+              borderRadius: BorderRadius.circular(9.r),
+            ),
+            child: Text(
+              veh.plateNumber,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12.5.sp,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  veh.carModel.isNotEmpty ? veh.carModel : 'Vehicle',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF111827),
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  'Color: ${veh.carColor.isNotEmpty ? veh.carColor : 'N/A'}',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20.r),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 10.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (veh.isPrimary) ...[
+                SizedBox(height: 4.h),
+                Text(
+                  'Primary',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 10.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

@@ -206,7 +206,7 @@ const ResidentProfilePage = () => {
                 <p className="mt-1 text-zinc-600 dark:text-zinc-400">View and manage your personal and vehicle information</p>
             </div>
 
-            <section className="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-700 p-8 shadow-lg dark:from-blue-800 dark:to-cyan-900">
+            <section className="rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-600 p-8 shadow-lg dark:from-emerald-950 dark:to-emerald-800">
                 <div className="flex flex-col gap-6 md:flex-row md:items-center">
                     {/* Overlapping Avatar + Click Action Buttons on Right */}
                     <div ref={avatarContainerRef} className="relative flex shrink-0 items-center">

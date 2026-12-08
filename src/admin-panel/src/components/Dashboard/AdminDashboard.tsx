@@ -381,7 +381,7 @@ const AdminDashboard = () => {
           trend="Flagged"
           trendPositive={false}
           sub="barrier held down"
-          iconBg="bg-red-50 text-red-600"
+          iconBg="bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400"
           icon={
             <svg
               className="h-5 w-5"
@@ -404,7 +404,7 @@ const AdminDashboard = () => {
           trend="Active"
           trendPositive={true}
           sub="in database"
-          iconBg="bg-blue-50 text-blue-600"
+          iconBg="bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400"
           icon={
             <svg
               className="h-5 w-5"
@@ -427,7 +427,7 @@ const AdminDashboard = () => {
           trend={stats?.pending_update_requests ? "Action needed" : "Clean"}
           trendPositive={!stats?.pending_update_requests}
           sub="guest & vehicle updates"
-          iconBg="bg-amber-50 text-amber-600"
+          iconBg="bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400"
           icon={
             <svg
               className="h-5 w-5"
@@ -449,7 +449,7 @@ const AdminDashboard = () => {
       {/* ── Live Camera Feeds Section (Hybrid Minimalist Glass) ── */}
       <section className="rounded-2xl border border-white/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xl p-5 shadow-[0_8px_30px_-4px_rgba(0,0,0,0.04),0_2px_6px_-1px_rgba(0,0,0,0.02)] transition-colors">
         <div className="flex items-center gap-2 mb-5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400">
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
             <svg
               className="h-4 w-4"
               fill="none"
@@ -472,7 +472,7 @@ const AdminDashboard = () => {
               Real-time dual entrance &amp; exit optical surveillance and LPR recognition
             </p>
           </div>
-          <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 px-2.5 py-0.5 rounded-full">
+          <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 px-2.5 py-0.5 rounded-full">
             Live
           </span>
         </div>

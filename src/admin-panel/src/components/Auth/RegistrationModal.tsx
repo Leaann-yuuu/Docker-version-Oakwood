@@ -5,6 +5,7 @@ import { useModalAnimation } from '../../hooks/useModalAnimation'
 import { CustomDatePicker } from './CustomDatePicker'
 import oakwoodLogo from '../../assets/oakwood-logo.png'
 import loginBackdrop from '../../assets/subdivision-gate-background.png'
+import { sanitizeUsernameInput, suggestUsername } from '../../utils/usernameSuggestion'
 
 type TrailingIconName = "user" | "calendar" | "email" | "phone" | "lock" | "plate";
 
@@ -134,6 +135,7 @@ export type RegistrationForm = {
   gender: string
   birth_date: string
   email: string
+  username: string
 }
 
 interface RegistrationModalProps {
@@ -366,7 +368,30 @@ const RegistrationModal = ({
                                     {err("gender") && <p className="mt-1.5 text-xs text-red-400">{err("gender")}</p>}
                                 </div>
                             </div>
-                            <p className="mb-2 text-center text-[12.5px] leading-relaxed text-white/75 font-medium">Your username and password will be generated automatically and sent to the email address above.</p>
+                            <div className="mb-6">
+                                <UnderlineField
+                                    label="Preferred Username (Optional)"
+                                    name="adm_username"
+                                    placeholder={suggestUsername(form.first_name, form.last_name) || "e.g. juan.santos"}
+                                    value={form.username}
+                                    onChange={(e) => setForm({ ...form, username: sanitizeUsernameInput(e.target.value) })}
+                                    error={err("username")}
+                                    trailingIcon="user"
+                                />
+                                {(form.username.trim() || suggestUsername(form.first_name, form.last_name)) && (
+                                    <div className="-mt-4 mb-2 flex flex-wrap items-center gap-2 text-xs text-emerald-100/80">
+                                        <span>
+                                            {form.username.trim()
+                                                ? "Using custom username:"
+                                                : "Auto-username preview:"}
+                                        </span>
+                                        <span className="inline-flex items-center rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-plate text-xs font-semibold text-emerald-200">
+                                            {form.username.trim() || suggestUsername(form.first_name, form.last_name)}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                            <p className="mb-2 text-center text-[12.5px] leading-relaxed text-white/75 font-medium">Leave Preferred Username blank to auto-generate a memorable username from your name. Your password will be generated automatically and sent to the email address above.</p>
                             <div className="mt-7 flex items-center justify-center gap-3">
                                 <span className="inline-flex min-w-[3.5rem] items-center justify-center rounded border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-xl font-semibold text-white shadow-sm">{captchaA}</span>
                                 <span className="text-xl text-emerald-300/70 font-bold">+</span>

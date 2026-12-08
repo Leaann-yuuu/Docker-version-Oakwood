@@ -9,3 +9,9 @@ src/Mobile/.dart_tool/
 *.apk
 **/__pycache__/
 *.pyc
+src/server/public/captured_images/
+src/python/captured_images/
+src/captured_images/
+src/server/storage/app/firebase/*.json
+src/Mobile/android/app/google-services.json
+src/Mobile/.env

@@ -94,7 +94,7 @@ class ResidentHelpScreen extends StatelessWidget {
 
           AnimatedListItem(
             index: 2,
-            child: const _HotlineTile(
+            child: _HotlineTile(
               title: 'Subdivision Admin Office',
               phone: '(02) 8888-1234',
               icon: Icons.business_rounded,

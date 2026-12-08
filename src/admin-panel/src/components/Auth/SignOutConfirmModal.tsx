@@ -29,12 +29,12 @@ const SignOutConfirmModal = ({ isOpen, onClose, onConfirm }: SignOutConfirmModal
     >
       <div className={`fixed inset-0 bg-black/70 backdrop-blur-md ${isAnimatingOut ? "animate-modal-backdrop-out" : "animate-modal-backdrop-in"}`} />
       <div
-        className={`relative w-full max-w-md rounded-2xl border border-white/10 bg-[#1e1e24]/90 p-8 shadow-2xl backdrop-blur-xl ${isAnimatingOut ? "animate-modal-panel-out" : "animate-modal-panel-in"}`}
+        className={`relative w-full max-w-md rounded-2xl border border-emerald-500/20 bg-[#0b120e]/95 p-8 shadow-2xl backdrop-blur-xl ${isAnimatingOut ? "animate-modal-panel-out" : "animate-modal-panel-in"}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Icon */}
-        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15">
-          <svg className="h-8 w-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/15">
+          <svg className="h-8 w-8 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
           </svg>
         </div>
@@ -51,7 +51,7 @@ const SignOutConfirmModal = ({ isOpen, onClose, onConfirm }: SignOutConfirmModal
             type="button"
             onClick={handleConfirm}
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {loading ? (
               <>
